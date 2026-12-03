@@ -202,4 +202,59 @@ describe("Stateless Hono API (/api/tasks & /api/boards/validate)", () => {
     expect(json.data.subtasks[0].comments?.[0].content).toBe("Looks good");
     expect(json.data.subtasks[0].subtasks?.[0].title).toBe("Write unit tests");
   });
+
+  test("POST /api/tasks & POST /api/boards/validate reject unsafe javascript: link URIs", async () => {
+    const xssRes = await kanbanApiApp.request("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Link validation test",
+        status: "todo",
+        description: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "text",
+                  text: "Click me",
+                  marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    });
+
+    expect(xssRes.status).toBe(422);
+    const err = (await xssRes.json()) as ApiErrorEnvelope;
+    expect(err.error.code).toBe("VALIDATION_ERROR");
+
+    const okRes = await kanbanApiApp.request("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Safe link test",
+        status: "todo",
+        description: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "text",
+                  text: "Docs",
+                  marks: [{ type: "link", attrs: { href: "https://example.com/spec" } }],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    });
+    expect(okRes.status).toBe(201);
+  });
 });

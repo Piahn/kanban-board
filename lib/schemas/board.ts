@@ -84,6 +84,27 @@ export interface TiptapNode {
   text?: string;
 }
 
+export function isSafeLinkHref(rawHref: unknown): boolean {
+  if (typeof rawHref !== "string") return false;
+  const trimmed = rawHref.trim();
+  if (!trimmed) return false;
+  // Reject ASCII control characters/whitespace used in scheme obfuscation (e.g. "java\tscript:")
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+  if (trimmed.startsWith("#")) return true;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === "http:" ||
+      parsed.protocol === "https:" ||
+      parsed.protocol === "mailto:"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const TiptapNodeSchema: z.ZodType<TiptapNode> = z.lazy(() =>
   z.object({
     type: z.string().min(1),
@@ -91,10 +112,22 @@ export const TiptapNodeSchema: z.ZodType<TiptapNode> = z.lazy(() =>
     content: z.array(TiptapNodeSchema).optional(),
     marks: z
       .array(
-        z.object({
-          type: z.string().min(1),
-          attrs: z.record(z.string(), z.unknown()).optional(),
-        })
+        z
+          .object({
+            type: z.string().min(1),
+            attrs: z.record(z.string(), z.unknown()).optional(),
+          })
+          .superRefine((mark, ctx) => {
+            if (mark.type === "link" && mark.attrs && "href" in mark.attrs) {
+              if (!isSafeLinkHref(mark.attrs.href)) {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  path: ["attrs", "href"],
+                  message: "Unsafe link URL protocol (only http, https, mailto, or relative paths are allowed).",
+                });
+              }
+            }
+          })
       )
       .optional(),
     text: z.string().optional(),

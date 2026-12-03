@@ -204,6 +204,40 @@ async function extractApiError(res: Response, fallback: string): Promise<string>
   return fallback;
 }
 
+function computeSafeNextTaskNumber(
+  prefix: string,
+  tasks: Task[],
+  candidate: number
+): number {
+  let maxNumber = Math.max(0, candidate - 1);
+  const upperPrefix = `${prefix.toUpperCase()}-`;
+
+  const inspectId = (rawId: string | undefined) => {
+    if (!rawId) return;
+    const upper = rawId.toUpperCase();
+    if (!upper.startsWith(upperPrefix)) return;
+    const num = Number.parseInt(upper.slice(upperPrefix.length), 10);
+    if (Number.isFinite(num) && num > maxNumber) {
+      maxNumber = num;
+    }
+  };
+
+  const walkSubtasks = (list: Subtask[] | undefined) => {
+    if (!list) return;
+    for (const sub of list) {
+      inspectId(sub.key);
+      walkSubtasks(sub.subtasks);
+    }
+  };
+
+  for (const task of tasks) {
+    inspectId(task.id);
+    walkSubtasks(task.subtasks);
+  }
+
+  return maxNumber + 1;
+}
+
 function measureLocalStorageBytes(): number {
   if (typeof window === "undefined") return 0;
   try {
@@ -604,14 +638,18 @@ export const useKanbanStore = create<KanbanStore>()(
         }
 
         const prevTasks = get().tasks;
-        const prevNextNumber = get().nextTaskNumber;
+        const safeNumber = computeSafeNextTaskNumber(
+          get().prefix,
+          prevTasks,
+          get().nextTaskNumber
+        );
         const fallbackLane = get().lanes[0]?.id ?? "todo";
         const status = input.status ?? fallbackLane;
         const laneTasks = prevTasks.filter((t) => t.status === status);
         const nextOrder =
           laneTasks.length > 0 ? Math.max(...laneTasks.map((t) => t.order)) + 1 : 0;
 
-        const taskId = `${get().prefix}-${prevNextNumber}`;
+        const taskId = `${get().prefix}-${safeNumber}`;
         const now = new Date().toISOString();
 
         const optimisticTask: Task = {
@@ -632,7 +670,7 @@ export const useKanbanStore = create<KanbanStore>()(
 
         set({
           tasks: [...prevTasks, optimisticTask],
-          nextTaskNumber: prevNextNumber + 1,
+          nextTaskNumber: safeNumber + 1,
         });
 
         try {
@@ -642,7 +680,7 @@ export const useKanbanStore = create<KanbanStore>()(
             body: JSON.stringify({
               id: taskId,
               prefix: get().prefix,
-              nextTaskNumber: prevNextNumber,
+              nextTaskNumber: safeNumber,
               title,
               status,
               order: nextOrder,
@@ -659,7 +697,9 @@ export const useKanbanStore = create<KanbanStore>()(
 
           if (!res.ok) {
             const msg = await extractApiError(res, "Could not create task.");
-            set({ tasks: prevTasks, nextTaskNumber: prevNextNumber });
+            set((state) => ({
+              tasks: state.tasks.filter((t) => t.id !== taskId),
+            }));
             get().pushToast(msg, "error");
             return null;
           }
@@ -671,7 +711,9 @@ export const useKanbanStore = create<KanbanStore>()(
           get().refreshStorageUsage();
           return json.data;
         } catch {
-          set({ tasks: prevTasks, nextTaskNumber: prevNextNumber });
+          set((state) => ({
+            tasks: state.tasks.filter((t) => t.id !== taskId),
+          }));
           get().pushToast("Network error while validating task. Change reverted.", "error");
           return null;
         }
@@ -682,6 +724,7 @@ export const useKanbanStore = create<KanbanStore>()(
         const current = prevTasks.find((t) => t.id === id);
         if (!current) return false;
 
+        const patchedKeys = Object.keys(patch) as Array<keyof UpdateTaskPatch>;
         const now = new Date().toISOString();
         const optimisticTask: Task = {
           ...current,
@@ -694,9 +737,22 @@ export const useKanbanStore = create<KanbanStore>()(
           updatedAt: now,
         };
 
-        set({
-          tasks: prevTasks.map((t) => (t.id === id ? optimisticTask : t)),
-        });
+        set((state) => ({
+          tasks: state.tasks.map((t) => (t.id === id ? optimisticTask : t)),
+        }));
+
+        const rollbackPatchedFields = () => {
+          set((state) => ({
+            tasks: state.tasks.map((t) => {
+              if (t.id !== id) return t;
+              const reverted = { ...t };
+              for (const key of patchedKeys) {
+                (reverted as Record<string, unknown>)[key] = current[key];
+              }
+              return reverted;
+            }),
+          }));
+        };
 
         try {
           const res = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {
@@ -711,19 +767,28 @@ export const useKanbanStore = create<KanbanStore>()(
 
           if (!res.ok) {
             const msg = await extractApiError(res, "Could not update task.");
-            set({ tasks: prevTasks });
+            rollbackPatchedFields();
             get().pushToast(msg, "error");
             return false;
           }
 
           const json = (await res.json()) as ApiSuccessEnvelope<Task>;
+          // Merge only patched fields + server timestamps onto the latest task state
+          // so concurrent edits to other fields are never overwritten by stale responses.
           set((state) => ({
-            tasks: state.tasks.map((t) => (t.id === id ? json.data : t)),
+            tasks: state.tasks.map((t) => {
+              if (t.id !== id) return t;
+              const merged = { ...t, updatedAt: json.data.updatedAt };
+              for (const key of patchedKeys) {
+                (merged as Record<string, unknown>)[key] = json.data[key];
+              }
+              return merged;
+            }),
           }));
           get().refreshStorageUsage();
           return true;
         } catch {
-          set({ tasks: prevTasks });
+          rollbackPatchedFields();
           get().pushToast("Network error while saving task. Change reverted.", "error");
           return false;
         }
@@ -815,10 +880,14 @@ export const useKanbanStore = create<KanbanStore>()(
         if (!task) return false;
 
         const now = new Date().toISOString();
-        const nextNum = state.nextTaskNumber;
+        const safeNum = computeSafeNextTaskNumber(
+          state.prefix,
+          state.tasks,
+          state.nextTaskNumber
+        );
         const newSubtask: Subtask = {
           id: createClientId("sub"),
-          key: `${state.prefix}-${nextNum}`,
+          key: `${state.prefix}-${safeNum}`,
           title: trimmed,
           completed: false,
           assigneeId: null,
@@ -832,11 +901,11 @@ export const useKanbanStore = create<KanbanStore>()(
           updatedAt: now,
         };
 
-        set({ nextTaskNumber: nextNum + 1 });
+        set({ nextTaskNumber: safeNum + 1 });
         const nextTree = addSubtaskAtPath(task.subtasks, parentPath, newSubtask);
         const ok = await get().updateTask(taskId, { subtasks: nextTree });
-        if (!ok) {
-          set({ nextTaskNumber: nextNum });
+        if (!ok && get().nextTaskNumber === safeNum + 1) {
+          set({ nextTaskNumber: safeNum });
         }
         return ok;
       },
@@ -1026,7 +1095,11 @@ export const useKanbanStore = create<KanbanStore>()(
             boardId: board.boardId,
             name: board.name,
             prefix: board.prefix,
-            nextTaskNumber: board.nextTaskNumber,
+            nextTaskNumber: computeSafeNextTaskNumber(
+              board.prefix,
+              board.tasks,
+              board.nextTaskNumber
+            ),
             activeAuthorId: board.activeAuthorId,
             lanes: board.lanes,
             members: board.members,
@@ -1062,7 +1135,11 @@ export const useKanbanStore = create<KanbanStore>()(
             boardId: board.boardId,
             name: board.name,
             prefix: board.prefix,
-            nextTaskNumber: board.nextTaskNumber,
+            nextTaskNumber: computeSafeNextTaskNumber(
+              board.prefix,
+              board.tasks,
+              board.nextTaskNumber
+            ),
             activeAuthorId: board.activeAuthorId,
             lanes: board.lanes,
             members: board.members,

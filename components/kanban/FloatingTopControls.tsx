@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Download,
@@ -74,6 +74,12 @@ export function FloatingTopControls({
   const [addingMember, setAddingMember] = useState(false);
   const [memberName, setMemberName] = useState("");
   const [memberHandle, setMemberHandle] = useState("");
+
+  useEffect(() => {
+    if (!editingName) {
+      setNameDraft(boardName);
+    }
+  }, [boardName, editingName]);
 
   const hasActiveFilter =
     searchQuery.trim().length > 0 ||

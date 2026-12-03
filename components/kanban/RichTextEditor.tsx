@@ -42,7 +42,7 @@ import {
   Undo2,
   Unlink,
 } from "lucide-react";
-import { EMPTY_TIPTAP_DOC, Member, TiptapDoc } from "@/lib/schemas/board";
+import { EMPTY_TIPTAP_DOC, isSafeLinkHref, Member, TiptapDoc } from "@/lib/schemas/board";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -107,6 +107,9 @@ export function RichTextEditor({
   onChange,
 }: RichTextEditorProps) {
   const debounceRef = useRef<number | null>(null);
+  const pendingDocRef = useRef<TiptapDoc | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   const lastTaskIdRef = useRef<string>(taskId);
   const containerRef = useRef<HTMLDivElement>(null);
   const linkInputRef = useRef<HTMLInputElement>(null);
@@ -220,6 +223,7 @@ export function RichTextEditor({
       Link.configure({
         openOnClick: false,
         autolink: true,
+        isAllowedUri: (url, ctx) => ctx.defaultValidate(url) && isSafeLinkHref(url),
         HTMLAttributes: {
           rel: "noopener noreferrer nofollow",
           target: "_blank",
@@ -277,8 +281,11 @@ export function RichTextEditor({
         window.clearTimeout(debounceRef.current);
       }
       const json = currentEditor.getJSON() as TiptapDoc;
+      pendingDocRef.current = json;
       debounceRef.current = window.setTimeout(() => {
-        onChange(json);
+        pendingDocRef.current = null;
+        debounceRef.current = null;
+        onChangeRef.current(json);
       }, 360);
     },
     onSelectionUpdate: ({ editor: currentEditor }) => {
@@ -288,24 +295,32 @@ export function RichTextEditor({
 
   editorRef.current = editor;
 
+  const flushPendingDescription = useCallback(() => {
+    if (debounceRef.current) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    if (pendingDocRef.current) {
+      const pending = pendingDocRef.current;
+      pendingDocRef.current = null;
+      onChangeRef.current(pending);
+    }
+  }, []);
+
   useEffect(() => {
     if (!editor) return;
     if (lastTaskIdRef.current !== taskId) {
-      if (debounceRef.current) {
-        window.clearTimeout(debounceRef.current);
-      }
+      flushPendingDescription();
       lastTaskIdRef.current = taskId;
       setActiveMention(null);
       setLinkPopoverOpen(false);
       editor.commands.setContent(initialContent ?? EMPTY_TIPTAP_DOC, false);
     }
-  }, [editor, taskId, initialContent]);
+  }, [editor, taskId, initialContent, flushPendingDescription]);
 
   useEffect(() => {
     return () => {
-      if (debounceRef.current) {
-        window.clearTimeout(debounceRef.current);
-      }
+      flushPendingDescription();
       if (submenuCloseTimerRef.current) {
         window.clearTimeout(submenuCloseTimerRef.current);
       }
@@ -313,7 +328,7 @@ export function RichTextEditor({
         window.clearTimeout(moreTableTimerRef.current);
       }
     };
-  }, []);
+  }, [flushPendingDescription]);
 
   const cancelInsertSubmenuClose = () => {
     if (submenuCloseTimerRef.current) {

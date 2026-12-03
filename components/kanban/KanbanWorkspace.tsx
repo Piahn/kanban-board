@@ -214,27 +214,29 @@ export function KanbanWorkspace() {
   // Global Excalidraw-grade keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (typeof e.key !== "string") return;
+      const lowerKey = e.key.toLowerCase();
       const mod = e.ctrlKey || e.metaKey;
 
-      if (mod && (e.key === "/" || e.key.toLowerCase() === "k")) {
+      if (mod && (e.key === "/" || lowerKey === "k")) {
         e.preventDefault();
         setCommandOpen(!useKanbanStore.getState().isCommandOpen);
         return;
       }
 
-      if (mod && e.key.toLowerCase() === "s") {
+      if (mod && lowerKey === "s") {
         e.preventDefault();
         useKanbanStore.getState().exportBoardJson();
         return;
       }
 
-      if (mod && e.key.toLowerCase() === "o") {
+      if (mod && lowerKey === "o") {
         e.preventDefault();
         fileInputRef.current?.click();
         return;
       }
 
-      if (mod && e.key.toLowerCase() === "f") {
+      if (mod && lowerKey === "f") {
         e.preventDefault();
         setIsSearchOpen(true);
         return;
@@ -252,7 +254,7 @@ export function KanbanWorkspace() {
         return;
       }
 
-      if (!mod && !e.altKey && !e.repeat && e.key.toLowerCase() === "n" && !isEditableElement(e.target)) {
+      if (!mod && !e.altKey && !e.repeat && lowerKey === "n" && !isEditableElement(e.target)) {
         e.preventDefault();
         triggerDirectInlineCreate();
       }

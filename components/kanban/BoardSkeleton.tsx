@@ -88,13 +88,15 @@ export function BoardSkeleton({ label = "Loading workspace..." }: { label?: stri
         </div>
       </div>
 
-      {/* Bottom Floating Action Dock Skeleton */}
-      <div className="fixed bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-overlay sm:bottom-4">
-        <Skeleton className="h-8 w-8 rounded-full" />
-        <Skeleton className="h-8 w-16 rounded-full sm:w-24" />
-        <Skeleton className="h-8 w-8 rounded-full sm:w-16" />
-        <Skeleton className="h-8 w-8 rounded-full sm:w-16" />
-        <Skeleton className="h-8 w-8 rounded-full" />
+      {/* Bottom-Left Floating Action Dock Skeleton */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-3 z-20 flex justify-center px-3 sm:bottom-4 sm:justify-start sm:px-4">
+        <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-overlay">
+          <Skeleton className="h-8 w-8 rounded-full" />
+          <Skeleton className="h-8 w-16 rounded-full sm:w-24" />
+          <Skeleton className="h-8 w-8 rounded-full sm:w-16" />
+          <Skeleton className="h-8 w-8 rounded-full sm:w-16" />
+          <Skeleton className="h-8 w-8 rounded-full" />
+        </div>
       </div>
     </main>
   );

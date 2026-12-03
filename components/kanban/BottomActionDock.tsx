@@ -50,6 +50,7 @@ interface BottomActionDockProps {
   groupBy: BoardGroupBy;
   sortBy: BoardSortBy;
   hideEmptyLanes: boolean;
+  isInspectorDocked?: boolean;
   onQuickCreateDirect: () => void;
   onSearchChange: (q: string) => void;
   onSearchOpenChange: (open: boolean) => void;
@@ -74,6 +75,7 @@ export function BottomActionDock({
   groupBy,
   sortBy,
   hideEmptyLanes,
+  isInspectorDocked = false,
   onQuickCreateDirect,
   onSearchChange,
   onSearchOpenChange,
@@ -109,7 +111,12 @@ export function BottomActionDock({
     (hideEmptyLanes ? 1 : 0);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-20 flex justify-center px-3 sm:bottom-4">
+    <div
+      className={cn(
+        "pointer-events-none fixed inset-x-0 bottom-3 z-20 flex justify-center px-3 transition-[padding] duration-200 sm:bottom-4 sm:justify-start sm:px-4",
+        isInspectorDocked && "md:pr-[454px] lg:pr-[528px]"
+      )}
+    >
       <motion.div
         layout
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
@@ -237,7 +244,9 @@ export function BottomActionDock({
                         )}
                       >
                         <Filter className="h-3.5 w-3.5 shrink-0" />
-                        <span className="hidden md:inline">Filter</span>
+                        <span className={isInspectorDocked ? "hidden xl:inline" : "hidden md:inline"}>
+                          Filter
+                        </span>
                         {activeFilterCount > 0 && (
                           <span className="tabular-mono inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-cobalt)] px-1 text-[10px] font-semibold text-white">
                             {activeFilterCount}
@@ -247,7 +256,7 @@ export function BottomActionDock({
                     </PopoverTrigger>
                     <PopoverContent
                       side="top"
-                      align="center"
+                      align="start"
                       sideOffset={10}
                       className="w-[min(296px,calc(100vw-1.5rem))] space-y-3.5 p-3.5"
                     >
@@ -386,7 +395,7 @@ export function BottomActionDock({
                     )}
                   >
                     <Layers className="h-3.5 w-3.5 shrink-0" />
-                    <span className="hidden md:inline">
+                    <span className={isInspectorDocked ? "hidden xl:inline" : "hidden md:inline"}>
                       {groupBy === "assignee" ? "Assignee" : "Group"}
                     </span>
                   </button>
@@ -405,7 +414,9 @@ export function BottomActionDock({
                     )}
                   >
                     <Search className="h-3.5 w-3.5 shrink-0" />
-                    <span className="hidden md:inline">Search</span>
+                    <span className={isInspectorDocked ? "hidden xl:inline" : "hidden md:inline"}>
+                      Search
+                    </span>
                   </button>
 
                   {/* Command Palette Trigger — desktop/tablet shortcut badge */}
@@ -413,7 +424,10 @@ export function BottomActionDock({
                     type="button"
                     onClick={onOpenCommandPalette}
                     title="Open command palette (Ctrl+/)"
-                    className="hidden h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 tabular-mono text-[12px] font-medium text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] sm:inline-flex"
+                    className={cn(
+                      "h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 tabular-mono text-[12px] font-medium text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)]",
+                      isInspectorDocked ? "hidden xl:inline-flex" : "hidden sm:inline-flex"
+                    )}
                   >
                     Ctrl+/
                   </button>

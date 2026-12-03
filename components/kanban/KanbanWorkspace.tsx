@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   extractPlainTextFromTiptap,
   Task,
@@ -14,7 +13,7 @@ import {
   useHasHydrated,
   useKanbanStore,
 } from "@/store/useKanbanStore";
-import { cn, isTaskOverdue } from "@/lib/utils";
+import { isTaskOverdue } from "@/lib/utils";
 import { BoardSkeleton } from "./BoardSkeleton";
 import { FloatingTopControls } from "./FloatingTopControls";
 import { KanbanCanvas } from "./KanbanCanvas";
@@ -25,6 +24,7 @@ import { TaskInspectorSheet } from "./TaskInspectorSheet";
 import { CommandPalette } from "./CommandPalette";
 import { CreateTaskDialog } from "./CreateTaskDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ToastViewport } from "./ToastViewport";
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -43,6 +43,7 @@ export function KanbanWorkspace() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isViewTransitioning, setIsViewTransitioning] = useState(false);
   const [directCreateSignal, setDirectCreateSignal] = useState<DirectCreateSignal | null>(null);
+  const [focusAddSectionSignal, setFocusAddSectionSignal] = useState(0);
   const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
   const [pendingConfirmAction, setPendingConfirmAction] = useState<"sample" | "reset" | null>(null);
 
@@ -70,7 +71,6 @@ export function KanbanWorkspace() {
     isCreateDialogOpen,
     createDefaultStatus,
     storageBytes,
-    toasts,
     selectTask,
     setSubtaskPath,
     toggleInspectorMode,
@@ -93,6 +93,7 @@ export function KanbanWorkspace() {
     addMember,
     addLane,
     addLaneAt,
+    restoreDefaultLanes,
     updateLane,
     toggleLaneCollapsed,
     setAllLanesCollapsed,
@@ -115,8 +116,100 @@ export function KanbanWorkspace() {
     loadSampleBoard,
     resetBoard,
     pushToast,
-    dismissToast,
-  } = useKanbanStore();
+  } = useKanbanStore(
+    useShallow((s) => ({
+      isSyncing: s.isSyncing,
+      name: s.name,
+      prefix: s.prefix,
+      lanes: s.lanes,
+      members: s.members,
+      tasks: s.tasks,
+      activeAuthorId: s.activeAuthorId,
+      selectedTaskId: s.selectedTaskId,
+      subtaskPath: s.subtaskPath,
+      inspectorMode: s.inspectorMode,
+      searchQuery: s.searchQuery,
+      assigneeFilter: s.assigneeFilter,
+      statusFilter: s.statusFilter,
+      quickFilter: s.quickFilter,
+      groupBy: s.groupBy,
+      sortBy: s.sortBy,
+      hideEmptyLanes: s.hideEmptyLanes,
+      expandedCardSubtasks: s.expandedCardSubtasks,
+      collapsedAssigneeGroups: s.collapsedAssigneeGroups,
+      isCommandOpen: s.isCommandOpen,
+      isCreateDialogOpen: s.isCreateDialogOpen,
+      createDefaultStatus: s.createDefaultStatus,
+      storageBytes: s.storageBytes,
+      selectTask: s.selectTask,
+      setSubtaskPath: s.setSubtaskPath,
+      toggleInspectorMode: s.toggleInspectorMode,
+      setSearchQuery: s.setSearchQuery,
+      setAssigneeFilter: s.setAssigneeFilter,
+      setStatusFilter: s.setStatusFilter,
+      setQuickFilter: s.setQuickFilter,
+      setGroupBy: s.setGroupBy,
+      setSortBy: s.setSortBy,
+      toggleHideEmptyLanes: s.toggleHideEmptyLanes,
+      toggleCardSubtasksExpanded: s.toggleCardSubtasksExpanded,
+      setAllCardSubtasksExpanded: s.setAllCardSubtasksExpanded,
+      toggleAssigneeGroupCollapsed: s.toggleAssigneeGroupCollapsed,
+      clearFilters: s.clearFilters,
+      setCommandOpen: s.setCommandOpen,
+      openCreateDialog: s.openCreateDialog,
+      closeCreateDialog: s.closeCreateDialog,
+      renameBoard: s.renameBoard,
+      setActiveAuthorId: s.setActiveAuthorId,
+      addMember: s.addMember,
+      addLane: s.addLane,
+      addLaneAt: s.addLaneAt,
+      restoreDefaultLanes: s.restoreDefaultLanes,
+      updateLane: s.updateLane,
+      toggleLaneCollapsed: s.toggleLaneCollapsed,
+      setAllLanesCollapsed: s.setAllLanesCollapsed,
+      reorderLanes: s.reorderLanes,
+      deleteLane: s.deleteLane,
+      createTask: s.createTask,
+      updateTask: s.updateTask,
+      deleteTask: s.deleteTask,
+      reorderTasks: s.reorderTasks,
+      addSubtaskAt: s.addSubtaskAt,
+      updateSubtaskAt: s.updateSubtaskAt,
+      toggleSubtaskAt: s.toggleSubtaskAt,
+      deleteSubtaskAt: s.deleteSubtaskAt,
+      addSubtaskCommentAt: s.addSubtaskCommentAt,
+      deleteSubtaskCommentAt: s.deleteSubtaskCommentAt,
+      addComment: s.addComment,
+      deleteComment: s.deleteComment,
+      exportBoardJson: s.exportBoardJson,
+      importBoardFile: s.importBoardFile,
+      loadSampleBoard: s.loadSampleBoard,
+      resetBoard: s.resetBoard,
+      pushToast: s.pushToast,
+    }))
+  );
+
+  const triggerDirectInlineCreate = useCallback(() => {
+    const state = useKanbanStore.getState();
+    const firstLane = [...state.lanes].sort((a, b) => a.order - b.order)[0];
+    if (!firstLane) {
+      state.pushToast("Create a section first (+ Add section) before adding tasks.", "info");
+      setFocusAddSectionSignal(Date.now());
+      return;
+    }
+    if (state.groupBy === "assignee") {
+      openCreateDialog(firstLane.id);
+      return;
+    }
+    if (firstLane.collapsed) {
+      state.updateLane(firstLane.id, { collapsed: false });
+    }
+    setDirectCreateSignal({
+      laneId: firstLane.id,
+      template: "task",
+      nonce: Date.now(),
+    });
+  }, [openCreateDialog]);
 
   // Global Excalidraw-grade keyboard shortcuts
   useEffect(() => {
@@ -159,30 +252,15 @@ export function KanbanWorkspace() {
         return;
       }
 
-      if (!mod && !e.altKey && e.key.toLowerCase() === "n" && !isEditableElement(e.target)) {
+      if (!mod && !e.altKey && !e.repeat && e.key.toLowerCase() === "n" && !isEditableElement(e.target)) {
         e.preventDefault();
-        const state = useKanbanStore.getState();
-        const sorted = [...state.lanes].sort((a, b) => a.order - b.order);
-        const firstLane = sorted[0];
-        if (!firstLane) return;
-        if (state.groupBy === "assignee") {
-          openCreateDialog(firstLane.id);
-          return;
-        }
-        if (firstLane.collapsed) {
-          state.updateLane(firstLane.id, { collapsed: false });
-        }
-        setDirectCreateSignal({
-          laneId: firstLane.id,
-          template: "task",
-          nonce: Date.now(),
-        });
+        triggerDirectInlineCreate();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [setCommandOpen, setSubtaskPath, selectTask, openCreateDialog]);
+  }, [setCommandOpen, setSubtaskPath, selectTask, triggerDirectInlineCreate]);
 
   const laneDoneMap = useMemo(
     () => new Map(lanes.map((l) => [l.id, l.isDone])),
@@ -284,24 +362,6 @@ export function KanbanWorkspace() {
     });
   };
 
-  const triggerDirectInlineCreate = () => {
-    const sorted = [...lanes].sort((a, b) => a.order - b.order);
-    const firstLane = sorted[0];
-    if (!firstLane) return;
-    if (groupBy === "assignee") {
-      openCreateDialog(firstLane.id);
-      return;
-    }
-    if (firstLane.collapsed) {
-      updateLane(firstLane.id, { collapsed: false });
-    }
-    setDirectCreateSignal({
-      laneId: firstLane.id,
-      template: "task",
-      nonce: Date.now(),
-    });
-  };
-
   const handleMoveTaskToAssigneeCell = async (
     taskId: string,
     targetLaneId: string,
@@ -372,6 +432,7 @@ export function KanbanWorkspace() {
 
       {/* Open Dot-Grid Collapsible/Sortable Lanes OR Assignee Swimlanes */}
       <KanbanCanvas
+        boardName={name}
         lanes={lanes}
         tasks={filteredTasks}
         allTasks={tasks}
@@ -384,6 +445,7 @@ export function KanbanWorkspace() {
         expandedCardSubtasks={expandedCardSubtasks}
         collapsedAssigneeGroups={collapsedAssigneeGroups}
         directCreateSignal={directCreateSignal}
+        focusAddSectionSignal={focusAddSectionSignal}
         hasActiveFilter={hasActiveFilter}
         isViewTransitioning={isViewTransitioning}
         onClearFilters={() => {
@@ -401,6 +463,9 @@ export function KanbanWorkspace() {
         onReorderTasks={reorderTasks}
         onMoveTaskToAssigneeCell={handleMoveTaskToAssigneeCell}
         onAddLane={addLane}
+        onRestoreDefaultLanes={restoreDefaultLanes}
+        onOpenFile={() => fileInputRef.current?.click()}
+        onOpenCommandPalette={() => setCommandOpen(true)}
         onAddSectionAt={(refId, pos) => addLaneAt(refId, pos)}
         onUpdateLane={updateLane}
         onToggleLaneCollapse={toggleLaneCollapsed}
@@ -440,7 +505,7 @@ export function KanbanWorkspace() {
         onCopyTaskId={handleCopyTaskId}
       />
 
-      {/* Bottom Centered Floating Action Dock */}
+      {/* Bottom-Left Floating Action Dock (stays clear of right-docked Inspector) */}
       <BottomActionDock
         lanes={lanes}
         members={members}
@@ -452,6 +517,7 @@ export function KanbanWorkspace() {
         groupBy={groupBy}
         sortBy={sortBy}
         hideEmptyLanes={hideEmptyLanes}
+        isInspectorDocked={isInspectorDocked}
         onQuickCreateDirect={triggerDirectInlineCreate}
         onSearchChange={setSearchQuery}
         onSearchOpenChange={setIsSearchOpen}
@@ -527,7 +593,7 @@ export function KanbanWorkspace() {
         description={
           pendingConfirmAction === "sample"
             ? "Replaces your current local tasks with a sample workspace. Save your board as JSON first if you want a backup."
-            : "Clears all tasks and restores the default empty categories. Save your board as JSON first if you want a backup."
+            : "Clears all sections and tasks, returning to a blank canvas. Save your board as JSON first if you want a backup."
         }
         confirmLabel={pendingConfirmAction === "sample" ? "Load sample tasks" : "Reset board"}
         destructive
@@ -544,41 +610,8 @@ export function KanbanWorkspace() {
         }}
       />
 
-      {/* Actionable Toast Viewport (z-50) */}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed bottom-16 right-4 z-50 flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2"
-      >
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.15 }}
-              className={cn(
-                "pointer-events-auto flex items-start justify-between gap-2.5 rounded-[12px] border bg-[var(--bg-surface)] px-3.5 py-2.5 text-[13px] leading-[1.45] text-[var(--ink-primary)] shadow-overlay",
-                toast.tone === "error"
-                  ? "border-[var(--status-crimson)]/60"
-                  : toast.tone === "success"
-                    ? "border-[var(--status-sage)]/60"
-                    : "border-[var(--border-hairline)]"
-              )}
-            >
-              <span>{toast.message}</span>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                aria-label="Dismiss notification"
-                className="mt-0.5 shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+      {/* Actionable Toast Viewport (z-50, isolated subscriptions) */}
+      <ToastViewport />
     </main>
   );
 }

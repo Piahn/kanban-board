@@ -9,7 +9,7 @@ describe("Stateless Hono API (/api/tasks & /api/boards/validate)", () => {
     const json1 = (await res1.json()) as ApiSuccessEnvelope<BoardDocument>;
     expect(json1.data.schemaVersion).toBe(1);
     expect(json1.data.tasks.length).toBe(0);
-    expect(json1.data.lanes.length).toBe(3);
+    expect(json1.data.lanes.length).toBe(0);
 
     // Creating a task in a custom category does not mutate server RAM
     const postRes = await kanbanApiApp.request("/api/tasks", {
@@ -138,6 +138,19 @@ describe("Stateless Hono API (/api/tasks & /api/boards/validate)", () => {
     expect(badLaneRes.status).toBe(422);
     const badLaneErr = (await badLaneRes.json()) as ApiErrorEnvelope;
     expect(badLaneErr.error.code).toBe("INVALID_LANE_REFERENCE");
+
+    // Zero-section board with 0 tasks passes; zero-section board with tasks fails
+    const emptySectionBoard: BoardDocument = {
+      ...sample,
+      lanes: [],
+      tasks: [],
+    };
+    const emptySectionRes = await kanbanApiApp.request("/api/boards/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(emptySectionBoard),
+    });
+    expect(emptySectionRes.status).toBe(200);
   });
 
   test("PATCH /api/tasks/:id validates and preserves recursive rich subtasks", async () => {

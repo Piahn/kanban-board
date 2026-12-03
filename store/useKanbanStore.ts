@@ -29,6 +29,30 @@ import { DEFAULT_MEMBERS } from "@/lib/server/seed";
 import { createClientId, deriveInitials, slugify } from "@/lib/utils";
 
 export const STORAGE_KEY = "nocturnal-kanban-v2";
+const MAX_VISIBLE_TOASTS = 2;
+const toastTimers = new Map<string, number>();
+
+function clearToastTimer(id: string) {
+  const handle = toastTimers.get(id);
+  if (handle !== undefined && typeof window !== "undefined") {
+    window.clearTimeout(handle);
+  }
+  toastTimers.delete(id);
+}
+
+function scheduleToastDismiss(
+  id: string,
+  tone: ToastItem["tone"],
+  dismiss: (toastId: string) => void
+) {
+  if (typeof window === "undefined") return;
+  clearToastTimer(id);
+  const handle = window.setTimeout(() => {
+    toastTimers.delete(id);
+    dismiss(id);
+  }, tone === "error" ? 5500 : 2800);
+  toastTimers.set(id, handle);
+}
 export const STORAGE_WARN_BYTES = 3.5 * 1024 * 1024;
 export const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024;
 
@@ -137,6 +161,7 @@ interface KanbanStore extends KanbanPersistedState {
     position: "left" | "right",
     label?: string
   ) => Lane | null;
+  restoreDefaultLanes: () => void;
   updateLane: (
     laneId: string,
     patch: Partial<Pick<Lane, "label" | "color" | "isDone" | "collapsed">>
@@ -198,7 +223,7 @@ export const useKanbanStore = create<KanbanStore>()(
       prefix: "KANB",
       nextTaskNumber: 1,
       activeAuthorId: DEFAULT_MEMBERS[1].id,
-      lanes: DEFAULT_LANES.map((lane) => ({ ...lane })),
+      lanes: [],
       members: DEFAULT_MEMBERS.map((member) => ({ ...member })),
       tasks: [],
 
@@ -229,21 +254,33 @@ export const useKanbanStore = create<KanbanStore>()(
       },
 
       pushToast: (message, tone = "info") => {
-        const id = createClientId("toast");
-        set((state) => ({
-          toasts: [...state.toasts.slice(-3), { id, tone, message }],
-        }));
-        if (typeof window !== "undefined") {
-          window.setTimeout(() => {
-            get().dismissToast(id);
-          }, tone === "error" ? 6500 : 3200);
+        const existing = get().toasts.find(
+          (t) => t.message === message && t.tone === tone
+        );
+        if (existing) {
+          scheduleToastDismiss(existing.id, tone, get().dismissToast);
+          return;
         }
+
+        const id = createClientId("toast");
+        const current = get().toasts;
+        const evicted = current.slice(0, Math.max(0, current.length - (MAX_VISIBLE_TOASTS - 1)));
+        for (const item of evicted) {
+          clearToastTimer(item.id);
+        }
+
+        set({
+          toasts: [...current.slice(-(MAX_VISIBLE_TOASTS - 1)), { id, tone, message }],
+        });
+        scheduleToastDismiss(id, tone, get().dismissToast);
       },
 
-      dismissToast: (id) =>
+      dismissToast: (id) => {
+        clearToastTimer(id);
         set((state) => ({
           toasts: state.toasts.filter((t) => t.id !== id),
-        })),
+        }));
+      },
 
       selectTask: (taskId) =>
         set((state) => ({
@@ -353,7 +390,6 @@ export const useKanbanStore = create<KanbanStore>()(
         set((state) => ({
           members: [...state.members, member],
         }));
-        get().pushToast(`Added ${member.name} (@${member.handle})`, "success");
         return member;
       },
 
@@ -393,7 +429,6 @@ export const useKanbanStore = create<KanbanStore>()(
 
         set({ lanes: [...currentLanes, newLane] });
         get().refreshStorageUsage();
-        get().pushToast(`Added section "${newLane.label}"`, "success");
         return newLane;
       },
 
@@ -436,8 +471,15 @@ export const useKanbanStore = create<KanbanStore>()(
 
         set({ lanes: reindexed });
         get().refreshStorageUsage();
-        get().pushToast(`Added section "${newLane.label}"`, "success");
         return newLane;
+      },
+
+      restoreDefaultLanes: () => {
+        if (get().lanes.length > 0) return;
+        set({
+          lanes: DEFAULT_LANES.map((lane) => ({ ...lane })),
+        });
+        get().refreshStorageUsage();
       },
 
       updateLane: (laneId, patch) => {
@@ -493,16 +535,37 @@ export const useKanbanStore = create<KanbanStore>()(
 
       deleteLane: (laneId) => {
         const state = get();
-        if (state.lanes.length <= 1) {
-          get().pushToast("Keep at least one category on the board.", "error");
-          return;
-        }
         const targetLane = state.lanes.find((l) => l.id === laneId);
         if (!targetLane) return;
 
         const remainingLanes = state.lanes
           .filter((l) => l.id !== laneId)
           .map((l, idx) => ({ ...l, order: idx }));
+
+        if (remainingLanes.length === 0) {
+          const removedIds = new Set(
+            state.tasks.filter((t) => t.status === laneId).map((t) => t.id)
+          );
+          const remainingTasks = state.tasks
+            .filter((t) => t.status !== laneId)
+            .map((t) => ({
+              ...t,
+              dependsOn: t.dependsOn.filter((depId) => !removedIds.has(depId)),
+            }));
+          const clearSelected =
+            state.selectedTaskId !== null && removedIds.has(state.selectedTaskId);
+
+          set({
+            lanes: [],
+            tasks: remainingTasks,
+            selectedTaskId: clearSelected ? null : state.selectedTaskId,
+            subtaskPath: clearSelected ? [] : state.subtaskPath,
+            statusFilter: "all",
+          });
+          get().refreshStorageUsage();
+          return;
+        }
+
         const fallbackLaneId = remainingLanes[0].id;
         const movedCount = state.tasks.filter((t) => t.status === laneId).length;
 
@@ -525,12 +588,12 @@ export const useKanbanStore = create<KanbanStore>()(
           statusFilter: state.statusFilter === laneId ? "all" : state.statusFilter,
         });
         get().refreshStorageUsage();
-        get().pushToast(
-          movedCount > 0
-            ? `Removed "${targetLane.label}" and moved ${movedCount} task${movedCount === 1 ? "" : "s"} to "${remainingLanes[0].label}"`
-            : `Removed category "${targetLane.label}"`,
-          "info"
-        );
+        if (movedCount > 0) {
+          get().pushToast(
+            `Moved ${movedCount} task${movedCount === 1 ? "" : "s"} from "${targetLane.label}" to "${remainingLanes[0].label}"`,
+            "info"
+          );
+        }
       },
 
       createTask: async (input) => {
@@ -694,7 +757,6 @@ export const useKanbanStore = create<KanbanStore>()(
           }
 
           get().refreshStorageUsage();
-          get().pushToast(`Deleted ${id}`, "info");
           return true;
         } catch {
           set({ tasks: prevTasks, selectedTaskId: prevSelected });
@@ -1028,15 +1090,17 @@ export const useKanbanStore = create<KanbanStore>()(
           name: "Kanban board",
           prefix: "KANB",
           nextTaskNumber: 1,
-          lanes: DEFAULT_LANES.map((l) => ({ ...l })),
+          lanes: [],
           tasks: [],
           selectedTaskId: null,
+          subtaskPath: [],
           searchQuery: "",
           assigneeFilter: "all",
           statusFilter: "all",
+          quickFilter: "all",
+          hideEmptyLanes: false,
         });
         get().refreshStorageUsage();
-        get().pushToast("Reset board to an empty canvas", "info");
       },
     }),
     {

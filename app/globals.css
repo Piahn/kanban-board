@@ -104,6 +104,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-sketch {
+  font-family: var(--font-sketch), "Caveat", cursive;
+}
+
 /* Tiptap rich-text editor typography (14px / 1.6, max 70ch) */
 .drafting-prose {
   font-size: 14px;

@@ -235,7 +235,7 @@ export const BoardDocumentSchema = z.object({
     .regex(/^[A-Z][A-Z0-9]{1,9}$/, "Board prefix must be 2-10 uppercase alphanumeric characters"),
   nextTaskNumber: z.number().int().min(1),
   activeAuthorId: z.string().trim().min(1).max(64),
-  lanes: z.array(LaneSchema).min(1, "Board must contain at least one category").max(30).default(DEFAULT_LANES),
+  lanes: z.array(LaneSchema).min(0).max(30).default(DEFAULT_LANES),
   members: z.array(MemberSchema).min(1).max(50),
   tasks: z.array(TaskSchema).max(1000),
   exportedAt: z.string().datetime({ offset: true }).or(z.string().datetime()).optional(),

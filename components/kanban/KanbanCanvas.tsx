@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   closestCorners,
   DndContext,
@@ -19,7 +19,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import { Eye, GripVertical, Plus } from "lucide-react";
+import { Check, Eye, GripVertical, Plus } from "lucide-react";
 import {
   Lane,
   LANE_COLOR_DOT_CLASS,
@@ -42,8 +42,10 @@ import {
   AssigneeSwimlaneBoard,
   AssigneeSwimlaneGroup,
 } from "./AssigneeSwimlaneBoard";
+import { EmptyCanvasWelcome } from "./EmptyCanvasWelcome";
 
 interface KanbanCanvasProps {
+  boardName: string;
   lanes: Lane[];
   tasks: Task[];
   allTasks: Task[];
@@ -56,6 +58,7 @@ interface KanbanCanvasProps {
   expandedCardSubtasks: Record<string, boolean>;
   collapsedAssigneeGroups: Record<string, boolean>;
   directCreateSignal: DirectCreateSignal | null;
+  focusAddSectionSignal?: number;
   hasActiveFilter: boolean;
   isViewTransitioning: boolean;
   onClearFilters: () => void;
@@ -74,6 +77,9 @@ interface KanbanCanvasProps {
     targetAssigneeId: string | null
   ) => Promise<void>;
   onAddLane: (label: string, color?: LaneColor, isDone?: boolean) => Lane | null;
+  onRestoreDefaultLanes: () => void;
+  onOpenFile: () => void;
+  onOpenCommandPalette: () => void;
   onAddSectionAt: (referenceLaneId: string, position: "left" | "right") => void;
   onUpdateLane: (
     laneId: string,
@@ -126,6 +132,7 @@ function sortLaneTasks(list: Task[], sortBy: BoardSortBy): Task[] {
 }
 
 export function KanbanCanvas({
+  boardName,
   lanes,
   tasks,
   allTasks,
@@ -138,6 +145,7 @@ export function KanbanCanvas({
   expandedCardSubtasks,
   collapsedAssigneeGroups,
   directCreateSignal,
+  focusAddSectionSignal = 0,
   hasActiveFilter,
   isViewTransitioning,
   onClearFilters,
@@ -149,6 +157,9 @@ export function KanbanCanvas({
   onReorderTasks,
   onMoveTaskToAssigneeCell,
   onAddLane,
+  onRestoreDefaultLanes,
+  onOpenFile,
+  onOpenCommandPalette,
   onAddSectionAt,
   onUpdateLane,
   onToggleLaneCollapse,
@@ -171,6 +182,18 @@ export function KanbanCanvas({
   const [sectionColor, setSectionColor] = useState<LaneColor>("cobalt");
   const [sectionIsDone, setSectionIsDone] = useState(false);
   const sectionInputRef = useRef<HTMLInputElement>(null);
+
+  const openAddSectionForm = () => {
+    setAddingSection(true);
+    window.requestAnimationFrame(() => sectionInputRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (focusAddSectionSignal > 0) {
+      setAddingSection(true);
+      window.requestAnimationFrame(() => sectionInputRef.current?.focus());
+    }
+  }, [focusAddSectionSignal]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -462,6 +485,138 @@ export function KanbanCanvas({
     }
   };
 
+  const noSections = sortedLanes.length === 0;
+
+  const addSectionColumn = (
+    <div
+      className={cn(
+        "flex w-[calc(100vw-3rem)] max-w-[300px] shrink-0 snap-start flex-col gap-2.5 pt-1 sm:w-[268px] sm:max-w-none",
+        noSections ? "h-auto px-0" : "h-full px-3 sm:px-4"
+      )}
+    >
+      {hiddenEmptyCount > 0 && (
+        <button
+          type="button"
+          onClick={onToggleHideEmptyLanes}
+          className="flex h-8 items-center justify-center gap-1.5 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+        >
+          <Eye className="h-3.5 w-3.5" />
+          <span>
+            Show {hiddenEmptyCount} hidden empty{" "}
+            {hiddenEmptyCount === 1 ? "column" : "columns"}
+          </span>
+        </button>
+      )}
+
+      {addingSection ? (
+        <form
+          onSubmit={handleCreateSection}
+          className="space-y-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-overlay"
+        >
+          <div className="space-y-1.5">
+            <label
+              htmlFor="new-section-name"
+              className="text-[12px] font-medium text-[var(--ink-muted)]"
+            >
+              New section
+            </label>
+            <Input
+              ref={sectionInputRef}
+              id="new-section-name"
+              autoFocus
+              value={sectionName}
+              onChange={(e) => setSectionName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setAddingSection(false);
+                  setSectionName("");
+                }
+              }}
+              placeholder="e.g. Backlog, QA, Blocked"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-[12px] text-[var(--ink-muted)]">Indicator color</span>
+            <div className="flex items-center gap-1.5">
+              {LANE_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => setSectionColor(color)}
+                  aria-label={`Color ${LANE_COLOR_LABELS[color]}`}
+                  title={LANE_COLOR_LABELS[color]}
+                  className={cn(
+                    "flex h-7 w-7 items-center justify-center rounded-[6px] border transition-colors",
+                    sectionColor === color
+                      ? "border-[var(--accent-cobalt)] bg-[var(--bg-elevated)]"
+                      : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                  )}
+                >
+                  <span
+                    className={cn("h-2.5 w-2.5 rounded-full", LANE_COLOR_DOT_CLASS[color])}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={sectionIsDone}
+            onClick={() => setSectionIsDone((prev) => !prev)}
+            className="flex w-full items-center gap-2 rounded-[6px] py-0.5 text-left text-[12px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
+          >
+            <span
+              className={cn(
+                "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
+                sectionIsDone
+                  ? "border-[var(--status-sage)] bg-[var(--status-sage)] text-white"
+                  : "border-[var(--border-strong)] bg-[var(--bg-elevated)]"
+              )}
+            >
+              {sectionIsDone && <Check className="h-3 w-3 stroke-[2.5]" />}
+            </span>
+            <span>Counts as completed</span>
+          </button>
+
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setAddingSection(false);
+                setSectionName("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={!sectionName.trim()}>
+              Add section
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={openAddSectionForm}
+          className={cn(
+            "flex h-9 w-full items-center gap-2 rounded-[6px] border border-dashed px-3 text-[13px] font-medium transition-colors",
+            noSections
+              ? "border-[var(--border-strong)] bg-[var(--bg-surface)]/55 text-[var(--ink-primary)] hover:border-[var(--ink-muted)] hover:bg-[var(--bg-surface)]"
+              : "border-[var(--border-hairline)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--ink-primary)]"
+          )}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Add section</span>
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <DndContext
       sensors={sensors}
@@ -477,7 +632,17 @@ export function KanbanCanvas({
           isInspectorDocked && "lg:pr-[516px]"
         )}
       >
-        {visibleLanes.length === 0 && hideEmptyLanes ? (
+        {noSections ? (
+          <EmptyCanvasWelcome
+            boardName={boardName}
+            isAddingSection={addingSection}
+            addSectionSlot={addSectionColumn}
+            onStartAddSection={openAddSectionForm}
+            onRestoreDefaultLanes={onRestoreDefaultLanes}
+            onOpenFile={onOpenFile}
+            onOpenCommandPalette={onOpenCommandPalette}
+          />
+        ) : visibleLanes.length === 0 && hideEmptyLanes ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-[14px] font-medium text-[var(--ink-primary)]">
               All {sortedLanes.length} empty columns are hidden.
@@ -501,7 +666,7 @@ export function KanbanCanvas({
             allTaskDoneMap={allTaskDoneMap}
             memberMap={memberMap}
             selectedTaskId={selectedTaskId}
-            canDeleteLane={sortedLanes.length > 1}
+            canDeleteLane={sortedLanes.length >= 1}
             hideEmptyLanes={hideEmptyLanes}
             expandedCardSubtasks={expandedCardSubtasks}
             collapsedGroups={collapsedAssigneeGroups}
@@ -538,7 +703,7 @@ export function KanbanCanvas({
                   allTaskDoneMap={allTaskDoneMap}
                   memberMap={memberMap}
                   selectedTaskId={selectedTaskId}
-                  canDeleteLane={sortedLanes.length > 1}
+                  canDeleteLane={sortedLanes.length >= 1}
                   hideEmptyLanes={hideEmptyLanes}
                   expandedCardSubtasks={expandedCardSubtasks}
                   directCreateSignal={directCreateSignal}
@@ -565,116 +730,7 @@ export function KanbanCanvas({
             </SortableContext>
 
             {/* Hidden empty columns reminder + "+ Add section" */}
-            <div className="flex h-full w-[calc(100vw-3rem)] max-w-[300px] shrink-0 snap-start flex-col gap-2.5 px-3 pt-1 sm:w-[268px] sm:max-w-none sm:px-4">
-              {hiddenEmptyCount > 0 && (
-                <button
-                  type="button"
-                  onClick={onToggleHideEmptyLanes}
-                  className="flex h-8 items-center justify-center gap-1.5 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  <span>
-                    Show {hiddenEmptyCount} hidden empty{" "}
-                    {hiddenEmptyCount === 1 ? "column" : "columns"}
-                  </span>
-                </button>
-              )}
-
-              {addingSection ? (
-                <form
-                  onSubmit={handleCreateSection}
-                  className="space-y-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-overlay"
-                >
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="new-section-name"
-                      className="text-[12px] font-medium text-[var(--ink-muted)]"
-                    >
-                      New section
-                    </label>
-                    <Input
-                      ref={sectionInputRef}
-                      id="new-section-name"
-                      autoFocus
-                      value={sectionName}
-                      onChange={(e) => setSectionName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") {
-                          setAddingSection(false);
-                          setSectionName("");
-                        }
-                      }}
-                      placeholder="e.g. Backlog, QA, Blocked"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <span className="text-[12px] text-[var(--ink-muted)]">Indicator color</span>
-                    <div className="flex items-center gap-1.5">
-                      {LANE_COLORS.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          onClick={() => setSectionColor(color)}
-                          aria-label={`Color ${LANE_COLOR_LABELS[color]}`}
-                          title={LANE_COLOR_LABELS[color]}
-                          className={cn(
-                            "flex h-7 w-7 items-center justify-center rounded-[6px] border transition-colors",
-                            sectionColor === color
-                              ? "border-[var(--accent-cobalt)] bg-[var(--bg-elevated)]"
-                              : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                          )}
-                        >
-                          <span
-                            className={cn("h-2.5 w-2.5 rounded-full", LANE_COLOR_DOT_CLASS[color])}
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--ink-muted)]">
-                    <input
-                      type="checkbox"
-                      checked={sectionIsDone}
-                      onChange={(e) => setSectionIsDone(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded-[4px] accent-[var(--status-sage)]"
-                    />
-                    <span>Counts as completed</span>
-                  </label>
-
-                  <div className="flex items-center justify-end gap-1.5 pt-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setAddingSection(false);
-                        setSectionName("");
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" size="sm" disabled={!sectionName.trim()}>
-                      Add section
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAddingSection(true);
-                    window.requestAnimationFrame(() => sectionInputRef.current?.focus());
-                  }}
-                  className="flex h-9 w-full items-center gap-2 rounded-[6px] border border-dashed border-[var(--border-hairline)] px-3 text-[13px] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--ink-primary)]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add section</span>
-                </button>
-              )}
-            </div>
+            {addSectionColumn}
           </div>
         )}
       </div>

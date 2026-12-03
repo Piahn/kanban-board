@@ -1,4 +1,4 @@
-import { BoardDocument, DEFAULT_LANES, Member, Task } from "@/lib/schemas/board";
+import { BoardDocument, Member, Task } from "@/lib/schemas/board";
 
 export const DEFAULT_MEMBERS: Member[] = [
   { id: "member-ivone", name: "Ivone C.", handle: "Ivone", initials: "IC" },
@@ -19,7 +19,7 @@ export function createEmptyBoard(): BoardDocument {
     prefix: "KANB",
     nextTaskNumber: 1,
     activeAuthorId: DEFAULT_MEMBERS[1].id,
-    lanes: DEFAULT_LANES.map((lane) => ({ ...lane })),
+    lanes: [],
     members: DEFAULT_MEMBERS.map((member) => ({ ...member })),
     tasks: [],
   };

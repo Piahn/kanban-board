@@ -473,8 +473,8 @@ export function KanbanCanvas({
     >
       <div
         className={cn(
-          "relative z-0 flex h-full w-full overflow-x-auto overflow-y-hidden px-4 pb-[76px] pt-[68px] transition-[padding] duration-200 md:px-6",
-          isInspectorDocked && "lg:pr-[524px]"
+          "relative z-0 flex h-full w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden px-3 pb-[74px] pt-[62px] transition-[padding] duration-200 sm:snap-none sm:px-6 sm:pb-[76px] sm:pt-[68px]",
+          isInspectorDocked && "lg:pr-[516px]"
         )}
       >
         {visibleLanes.length === 0 && hideEmptyLanes ? (
@@ -565,7 +565,7 @@ export function KanbanCanvas({
             </SortableContext>
 
             {/* Hidden empty columns reminder + "+ Add section" */}
-            <div className="flex h-full w-[268px] shrink-0 flex-col gap-2.5 px-4 pt-1">
+            <div className="flex h-full w-[calc(100vw-3rem)] max-w-[300px] shrink-0 snap-start flex-col gap-2.5 px-3 pt-1 sm:w-[268px] sm:max-w-none sm:px-4">
               {hiddenEmptyCount > 0 && (
                 <button
                   type="button"

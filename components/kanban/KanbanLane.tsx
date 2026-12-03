@@ -183,12 +183,13 @@ export function KanbanLane({
       ref={setCombinedRef}
       style={colStyle}
       layout="position"
-      animate={{ width: lane.collapsed ? 58 : 304 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       aria-label={lane.label}
       className={cn(
-        "flex h-full shrink-0 flex-col border-r border-[var(--border-hairline)] transition-colors duration-150",
-        lane.collapsed ? "items-center px-1.5 pt-1" : "px-4",
+        "flex h-full shrink-0 snap-start flex-col border-r border-[var(--border-hairline)] transition-[width,background-color] duration-200",
+        lane.collapsed
+          ? "w-[54px] items-center px-1.5 pt-1 sm:w-[58px]"
+          : "w-[calc(100vw-3rem)] max-w-[336px] px-3 sm:w-[304px] sm:max-w-none sm:px-4",
         isOver && "bg-[var(--accent-cobalt)]/[0.05]",
         isColDragging && "opacity-40"
       )}
@@ -288,7 +289,7 @@ export function KanbanLane({
                 onClick={() => onToggleCollapse(lane.id)}
                 aria-label={`Collapse ${lane.label}`}
                 title="Collapse column"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] group-hover/header:opacity-100 focus-visible:opacity-100"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-75 transition-opacity hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] sm:opacity-0 sm:group-hover/header:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
               >
                 <ArrowLeftToLine className="h-3.5 w-3.5" />
               </button>

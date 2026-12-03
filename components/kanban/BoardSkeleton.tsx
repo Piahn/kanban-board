@@ -50,7 +50,7 @@ export function BoardSkeleton({ label = "Loading workspace..." }: { label?: stri
       <span className="sr-only">{label}</span>
 
       {/* Top-Left Floating Menu & Board Title Skeleton */}
-      <div className="fixed left-4 top-3.5 z-20 flex items-center gap-2">
+      <div className="fixed left-3 top-3 z-20 flex items-center gap-2 sm:left-4 sm:top-3.5">
         <div className="flex h-9 w-9 items-center justify-center rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-overlay">
           <Skeleton className="h-4 w-4 rounded-[4px]" />
         </div>
@@ -60,12 +60,12 @@ export function BoardSkeleton({ label = "Loading workspace..." }: { label?: stri
       </div>
 
       {/* Open Dot-Grid Kanban Lanes Skeleton */}
-      <div className="flex h-full w-full overflow-hidden px-4 pb-[76px] pt-[68px] md:px-6">
+      <div className="flex h-full w-full overflow-hidden px-3 pb-[74px] pt-[62px] sm:px-6 sm:pb-[76px] sm:pt-[68px]">
         <div className="flex h-full min-w-max items-stretch">
           {SKELETON_LANES.map((lane) => (
             <div
               key={lane.id}
-              className="flex h-full w-[304px] shrink-0 flex-col border-r border-[var(--border-hairline)] px-4"
+              className="flex h-full w-[calc(100vw-3rem)] max-w-[336px] shrink-0 flex-col border-r border-[var(--border-hairline)] px-3 sm:w-[304px] sm:max-w-none sm:px-4"
             >
               {/* Lane Header */}
               <div className="mb-3 flex items-center justify-between px-0.5 pt-1">
@@ -89,12 +89,12 @@ export function BoardSkeleton({ label = "Loading workspace..." }: { label?: stri
       </div>
 
       {/* Bottom Floating Action Dock Skeleton */}
-      <div className="fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-overlay">
-        <Skeleton className="h-8 w-24" />
-        <Skeleton className="h-8 w-16" />
-        <Skeleton className="h-8 w-16" />
-        <Skeleton className="h-8 w-14" />
-        <Skeleton className="h-8 w-8" />
+      <div className="fixed bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-overlay sm:bottom-4">
+        <Skeleton className="h-8 w-8 rounded-full" />
+        <Skeleton className="h-8 w-16 rounded-full sm:w-24" />
+        <Skeleton className="h-8 w-8 rounded-full sm:w-16" />
+        <Skeleton className="h-8 w-8 rounded-full sm:w-16" />
+        <Skeleton className="h-8 w-8 rounded-full" />
       </div>
     </main>
   );

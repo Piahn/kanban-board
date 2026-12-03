@@ -767,7 +767,7 @@ export function RichTextEditor({
               <ChevronDown className="h-3 w-3 text-[var(--ink-muted)]" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={6} className="w-[310px] p-1.5">
+          <PopoverContent align="start" sideOffset={6} className="w-[min(310px,calc(100vw-2rem))] p-1.5">
             <div className="space-y-0.5">
               {styleOptions.map((item) => {
                 const Icon = item.icon;
@@ -874,7 +874,7 @@ export function RichTextEditor({
               <Link2 className="h-3.5 w-3.5" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="center" sideOffset={8} className="w-[340px] p-3">
+          <PopoverContent align="center" sideOffset={8} className="w-[min(340px,calc(100vw-2rem))] p-3">
             <form onSubmit={applyLinkEmbed} className="space-y-2">
               <label
                 htmlFor="embed-link-url"
@@ -895,7 +895,7 @@ export function RichTextEditor({
                     }
                   }}
                   placeholder="https://..."
-                  className="h-9 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-cobalt)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-cobalt)]"
+                  className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-cobalt)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-cobalt)]"
                 />
                 <Button
                   type="submit"

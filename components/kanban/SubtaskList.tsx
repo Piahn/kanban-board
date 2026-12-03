@@ -183,7 +183,7 @@ export function SubtaskList({
                                     ? "font-medium text-[var(--status-crimson)]"
                                     : "text-[var(--ink-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--ink-primary)]"
                                 )
-                              : "w-6 justify-center border border-dashed border-[var(--border-strong)] text-[var(--ink-muted)] opacity-0 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] group-hover:opacity-100 focus-visible:opacity-100"
+                              : "w-6 justify-center border border-dashed border-[var(--border-strong)] text-[var(--ink-muted)] opacity-75 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                           )}
                         >
                           <CalendarIcon className="h-3 w-3 shrink-0" />
@@ -217,7 +217,7 @@ export function SubtaskList({
                             "inline-flex h-6 w-6 items-center justify-center rounded-full transition-opacity",
                             assignee
                               ? "opacity-100"
-                              : "border border-dashed border-[var(--border-strong)] text-[var(--ink-muted)] opacity-0 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] group-hover:opacity-100 focus-visible:opacity-100"
+                              : "border border-dashed border-[var(--border-strong)] text-[var(--ink-muted)] opacity-75 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                           )}
                         >
                           {assignee ? (
@@ -261,7 +261,7 @@ export function SubtaskList({
                       onClick={() => void onDeleteSubtask(sub.id)}
                       aria-label={`Remove subtask ${sub.title}`}
                       title="Delete subtask"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-surface)] hover:text-[var(--status-crimson)] group-hover:opacity-100 focus-visible:opacity-100"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-75 transition-opacity hover:bg-[var(--bg-surface)] hover:text-[var(--status-crimson)] sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>

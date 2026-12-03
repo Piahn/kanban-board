@@ -280,10 +280,10 @@ export function TaskInspectorSheet({
             exit={{ opacity: 0, x: isFocus ? 0 : 20, scale: isFocus ? 0.99 : 1 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              "fixed flex flex-col overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-overlay",
+              "fixed flex flex-col overflow-hidden border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-overlay",
               isFocus
-                ? "inset-3 z-40 md:inset-5"
-                : "bottom-4 right-4 top-4 z-30 w-[496px] max-w-[calc(100vw-2rem)]"
+                ? "inset-0 z-40 rounded-none border-0 sm:inset-3 sm:rounded-[12px] sm:border md:inset-5"
+                : "inset-0 z-30 rounded-none border-0 sm:inset-3 sm:rounded-[12px] sm:border md:inset-auto md:bottom-3 md:right-3 md:top-3 md:w-[430px] lg:bottom-4 lg:right-4 lg:top-4 lg:w-[496px]"
             )}
           >
             {/* Top Utility Bar (Asana Image 1 & Image 5) */}
@@ -421,7 +421,7 @@ export function TaskInspectorSheet({
             </header>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 md:px-7">
+            <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 md:px-7">
               <div
                 className={cn(
                   "space-y-4",
@@ -474,7 +474,7 @@ export function TaskInspectorSheet({
                 </div>
 
                 {/* Section 1: Core People, Schedule & Dependencies */}
-                <div className="grid grid-cols-[112px_1fr] items-center gap-y-1.5 text-[13px]">
+                <div className="grid grid-cols-[94px_1fr] items-center gap-y-1.5 text-[13px] sm:grid-cols-[112px_1fr]">
                   {/* Assignee */}
                   <span className="text-[var(--ink-muted)]">Assignee</span>
                   <div className="group flex items-center gap-1.5">
@@ -519,7 +519,7 @@ export function TaskInspectorSheet({
                         type="button"
                         onClick={() => handleUpdateAssignee(null)}
                         aria-label="Clear assignee"
-                        className="rounded-[6px] p-1 text-[var(--ink-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] group-hover:opacity-100 focus-visible:opacity-100"
+                        className="rounded-[6px] p-1 text-[var(--ink-muted)] opacity-75 transition-opacity hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -580,7 +580,7 @@ export function TaskInspectorSheet({
                           )}
                         </button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-[288px] p-1.5">
+                      <PopoverContent className="w-[min(288px,calc(100vw-2rem))] p-1.5">
                         <p className="px-2 py-1 text-[12px] font-medium text-[var(--ink-muted)]">
                           Select blocking tasks
                         </p>
@@ -671,7 +671,7 @@ export function TaskInspectorSheet({
 
                   {/* Hairline 2-column field table for Task/Subtask ID & Story Points */}
                   <div className="overflow-hidden border-y border-[var(--border-hairline)] text-[13px]">
-                    <div className="grid grid-cols-[168px_1fr] items-center border-b border-[var(--border-hairline)]">
+                    <div className="grid grid-cols-[126px_1fr] items-center border-b border-[var(--border-hairline)] sm:grid-cols-[168px_1fr]">
                       <div className="flex items-center gap-2 border-r border-[var(--border-hairline)] px-2.5 py-2.5 text-[var(--ink-muted)]">
                         <Fingerprint className="h-3.5 w-3.5 shrink-0" />
                         <span className="tabular-mono text-[12px]">{boardPrefix}</span>
@@ -688,7 +688,7 @@ export function TaskInspectorSheet({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-[168px_1fr] items-center">
+                    <div className="grid grid-cols-[126px_1fr] items-center sm:grid-cols-[168px_1fr]">
                       <div className="flex items-center gap-2 border-r border-[var(--border-hairline)] px-2.5 py-2.5 text-[var(--ink-muted)]">
                         <Hash className="h-3.5 w-3.5 shrink-0" />
                         <span>Story points</span>

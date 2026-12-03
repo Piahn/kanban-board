@@ -111,11 +111,10 @@ function SwimlaneColumnHeader({
       ref={setNodeRef}
       style={style}
       layout="position"
-      animate={{ width: lane.collapsed ? 56 : 304 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className={cn(
-        "shrink-0 border-r border-[var(--border-hairline)] last:border-r-0",
-        lane.collapsed ? "flex items-center justify-center px-1" : "px-3",
+        "shrink-0 border-r border-[var(--border-hairline)] transition-[width] duration-200 last:border-r-0",
+        lane.collapsed ? "flex w-[52px] items-center justify-center px-1 sm:w-[56px]" : "w-[252px] px-2.5 sm:w-[304px] sm:px-3",
         isDragging && "opacity-40"
       )}
     >
@@ -260,11 +259,10 @@ function SwimlaneCell({
     <motion.div
       ref={setNodeRef}
       layout="position"
-      animate={{ width: lane.collapsed ? 56 : 304 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className={cn(
-        "shrink-0 border-r border-[var(--border-hairline)] py-2 transition-colors last:border-r-0",
-        lane.collapsed ? "flex items-start justify-center px-1.5" : "px-3",
+        "shrink-0 border-r border-[var(--border-hairline)] py-2 transition-[width,background-color] duration-200 last:border-r-0",
+        lane.collapsed ? "flex w-[52px] items-start justify-center px-1 sm:w-[56px] sm:px-1.5" : "w-[252px] px-2.5 sm:w-[304px] sm:px-3",
         isOver && "bg-[var(--accent-cobalt)]/[0.06]"
       )}
     >

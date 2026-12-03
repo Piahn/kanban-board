@@ -122,20 +122,25 @@ export function FloatingTopControls({
   };
 
   return (
-    <>
+    <div
+      className={cn(
+        "pointer-events-none fixed left-3 right-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 transition-[right] duration-200 sm:left-4 sm:right-4 sm:top-3.5",
+        isInspectorDocked && "lg:right-[516px]"
+      )}
+    >
       {/* Top-Left Floating Excalidraw-Style Trigger + Inline Board Title */}
-      <div className="fixed left-4 top-3.5 z-20 flex items-center gap-2">
+      <div className="pointer-events-auto flex items-center gap-2">
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
               aria-label="Open board menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-overlay transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-overlay transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]"
             >
               <Menu className="h-4 w-4" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={8} className="z-30 w-[264px] p-1.5">
+          <PopoverContent align="start" sideOffset={8} className="z-30 w-[min(264px,calc(100vw-1.5rem))] p-1.5">
             <div className="space-y-0.5">
               <button
                 type="button"
@@ -149,7 +154,9 @@ export function FloatingTopControls({
                   <FolderOpen className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
                   <span>Open file</span>
                 </span>
-                <span className="tabular-mono text-[12px] text-[var(--ink-muted)]">Ctrl+O</span>
+                <span className="tabular-mono hidden text-[12px] text-[var(--ink-muted)] sm:inline">
+                  Ctrl+O
+                </span>
               </button>
 
               <button
@@ -164,7 +171,9 @@ export function FloatingTopControls({
                   <Download className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
                   <span>Save board</span>
                 </span>
-                <span className="tabular-mono text-[12px] text-[var(--ink-muted)]">Ctrl+S</span>
+                <span className="tabular-mono hidden text-[12px] text-[var(--ink-muted)] sm:inline">
+                  Ctrl+S
+                </span>
               </button>
 
               <button
@@ -179,12 +188,13 @@ export function FloatingTopControls({
                   <Terminal className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
                   <span>Command palette</span>
                 </span>
-                <span className="tabular-mono text-[12px] text-[var(--ink-muted)]">Ctrl+/</span>
+                <span className="tabular-mono hidden text-[12px] text-[var(--ink-muted)] sm:inline">
+                  Ctrl+/
+                </span>
               </button>
 
               <hr className="my-1 border-[var(--border-hairline)]" />
 
-              {/* Theme toggle */}
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -200,7 +210,6 @@ export function FloatingTopControls({
                 </span>
               </button>
 
-              {/* Add local member */}
               <button
                 type="button"
                 onClick={() => setAddingMember((v) => !v)}
@@ -299,7 +308,7 @@ export function FloatingTopControls({
                 }
               }}
               aria-label="Board name"
-              className="w-40 bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] focus:outline-none"
+              className="w-32 bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] focus:outline-none focus-visible:outline-none sm:w-40"
             />
           ) : (
             <button
@@ -309,7 +318,7 @@ export function FloatingTopControls({
                 setEditingName(true);
               }}
               title="Click to rename board"
-              className="max-w-[200px] truncate text-[13px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-cobalt)]"
+              className="max-w-[160px] truncate text-[13px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-cobalt)] sm:max-w-[220px]"
             >
               {boardName}
             </button>
@@ -317,28 +326,23 @@ export function FloatingTopControls({
         </div>
       </div>
 
-      {/* Top-Right Active View/Filter Chips & Storage Warning */}
+      {/* Top-Right Active View/Filter Chips & Storage Warning (wraps cleanly on mobile) */}
       {(hasActiveFilter || groupBy === "assignee" || storageWarning) && (
-        <div
-          className={cn(
-            "fixed top-3.5 z-20 flex items-center gap-2 transition-[right] duration-200",
-            isInspectorDocked ? "right-4 lg:right-[524px]" : "right-4"
-          )}
-        >
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
           {storageWarning && (
             <button
               type="button"
               onClick={onSaveFile}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[12px] border border-[var(--status-amber)]/50 bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--status-amber)] shadow-overlay hover:bg-[var(--bg-elevated)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[12px] border border-[var(--status-amber)]/50 bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--status-amber)] shadow-overlay hover:bg-[var(--bg-elevated)]"
             >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              <span>Storage near limit ({formatBytes(storageBytes)}). Save board</span>
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Near limit ({formatBytes(storageBytes)}). Save</span>
             </button>
           )}
 
           {groupBy === "assignee" && (
-            <div className="inline-flex h-8 items-center gap-2 rounded-[12px] border border-[var(--accent-cobalt)]/40 bg-[var(--bg-surface)] pl-3 pr-1.5 text-[12px] text-[var(--accent-cobalt)] shadow-overlay">
-              <span>Grouped by assignee</span>
+            <div className="inline-flex h-8 items-center gap-1.5 rounded-[12px] border border-[var(--accent-cobalt)]/40 bg-[var(--bg-surface)] pl-2.5 pr-1.5 text-[12px] text-[var(--accent-cobalt)] shadow-overlay">
+              <span className="whitespace-nowrap">By assignee</span>
               <button
                 type="button"
                 onClick={onClearGroupBy}
@@ -351,9 +355,9 @@ export function FloatingTopControls({
           )}
 
           {hasActiveFilter && (
-            <div className="inline-flex h-8 items-center gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-3 pr-1.5 text-[12px] text-[var(--ink-primary)] shadow-overlay">
-              <span className="max-w-[240px] truncate">
-                Filtered: {activeFilterSummary()}
+            <div className="inline-flex h-8 items-center gap-1.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-2.5 pr-1.5 text-[12px] text-[var(--ink-primary)] shadow-overlay">
+              <span className="max-w-[160px] truncate sm:max-w-[240px]">
+                {activeFilterSummary()}
               </span>
               <button
                 type="button"
@@ -367,6 +371,6 @@ export function FloatingTopControls({
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }

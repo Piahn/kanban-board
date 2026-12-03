@@ -13,7 +13,6 @@ import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import {
   AlignLeft,
-  ArrowLeft,
   AtSign,
   Bold,
   Check,
@@ -113,9 +112,12 @@ export function RichTextEditor({
   const linkInputRef = useRef<HTMLInputElement>(null);
 
   const [insertOpen, setInsertOpen] = useState(false);
-  const [insertSubmenu, setInsertSubmenu] = useState<"root" | "mention" | "table">("root");
+  const [insertSubmenu, setInsertSubmenu] = useState<"none" | "mention" | "table">("none");
   const [styleOpen, setStyleOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [moreTableOpen, setMoreTableOpen] = useState(false);
+  const submenuCloseTimerRef = useRef<number | null>(null);
+  const moreTableTimerRef = useRef<number | null>(null);
 
   // Inline Embed Link popover state (replaces window.prompt — Image 4)
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
@@ -304,8 +306,54 @@ export function RichTextEditor({
       if (debounceRef.current) {
         window.clearTimeout(debounceRef.current);
       }
+      if (submenuCloseTimerRef.current) {
+        window.clearTimeout(submenuCloseTimerRef.current);
+      }
+      if (moreTableTimerRef.current) {
+        window.clearTimeout(moreTableTimerRef.current);
+      }
     };
   }, []);
+
+  const cancelInsertSubmenuClose = () => {
+    if (submenuCloseTimerRef.current) {
+      window.clearTimeout(submenuCloseTimerRef.current);
+      submenuCloseTimerRef.current = null;
+    }
+  };
+
+  const openInsertSubmenu = (sub: "mention" | "table") => {
+    cancelInsertSubmenuClose();
+    setInsertSubmenu(sub);
+  };
+
+  const scheduleInsertSubmenuClose = () => {
+    cancelInsertSubmenuClose();
+    submenuCloseTimerRef.current = window.setTimeout(() => {
+      setInsertSubmenu("none");
+    }, 140);
+  };
+
+  const cancelMoreTableClose = () => {
+    if (moreTableTimerRef.current) {
+      window.clearTimeout(moreTableTimerRef.current);
+      moreTableTimerRef.current = null;
+    }
+  };
+
+  const scheduleMoreTableClose = () => {
+    cancelMoreTableClose();
+    moreTableTimerRef.current = window.setTimeout(() => {
+      setMoreTableOpen(false);
+    }, 140);
+  };
+
+  const ignoreSubmenuInteractOutside = (e: Event) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-editor-submenu="true"]')) {
+      e.preventDefault();
+    }
+  };
 
   const openLinkEmbed = () => {
     if (!editor) return;
@@ -497,12 +545,15 @@ export function RichTextEditor({
         aria-label="Description formatting"
         className="flex flex-wrap items-center gap-1 rounded-t-[8px] border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1.5"
       >
-        {/* + Insert Block Popover (with Table Size Picker & Mention Picker) */}
+        {/* + Insert Block Popover (Asana-style side flyouts for Mention & Table) */}
         <Popover
           open={insertOpen}
           onOpenChange={(open) => {
             setInsertOpen(open);
-            if (!open) setInsertSubmenu("root");
+            if (!open) {
+              cancelInsertSubmenuClose();
+              setInsertSubmenu("none");
+            }
           }}
         >
           <PopoverTrigger asChild>
@@ -520,206 +571,248 @@ export function RichTextEditor({
               <Plus className="h-4 w-4" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={6} className="w-auto min-w-[232px] p-1.5">
-            {insertSubmenu === "table" && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setInsertSubmenu("root")}
-                  className="mb-1 flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1 text-[12px] text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)]"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Table size</span>
-                </button>
-                <TableSizePicker
-                  onInsert={(rows, cols) => {
-                    editor
-                      .chain()
-                      .focus()
-                      .insertTable({ rows, cols, withHeaderRow: true })
-                      .run();
-                    setInsertOpen(false);
-                    setInsertSubmenu("root");
-                  }}
-                />
-              </div>
-            )}
+          <PopoverContent
+            align="start"
+            sideOffset={6}
+            onInteractOutside={ignoreSubmenuInteractOutside}
+            className="w-[232px] p-1.5"
+          >
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().toggleHeading({ level: 1 }).run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <Heading1 className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Large heading</span>
+              </button>
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().toggleHeading({ level: 2 }).run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <Heading2 className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Medium heading</span>
+              </button>
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().toggleHeading({ level: 3 }).run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <Heading3 className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Small heading</span>
+              </button>
 
-            {insertSubmenu === "mention" && (
-              <div className="w-[232px] space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => setInsertSubmenu("root")}
-                  className="mb-1 flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1 text-[12px] text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)]"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Mention member</span>
-                </button>
-                {members.length === 0 ? (
-                  <p className="px-2.5 py-2 text-[12px] text-[var(--ink-muted)]">
-                    No members available.
-                  </p>
-                ) : (
-                  members.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        selectMentionMember(m);
-                        setInsertOpen(false);
-                        setInsertSubmenu("root");
-                      }}
-                      className="flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <MemberAvatar member={m} size="sm" />
-                        <span className="truncate">{m.name}</span>
-                      </span>
-                      <span className="tabular-mono text-[12px] text-[var(--ink-muted)]">
-                        @{m.handle}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
+              <hr className="my-1 border-[var(--border-hairline)]" />
 
-            {insertSubmenu === "root" && (
-              <div className="w-[232px] space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().toggleHeading({ level: 1 }).run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <Heading1 className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Large heading</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().toggleHeading({ level: 2 }).run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <Heading2 className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Medium heading</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().toggleHeading({ level: 3 }).run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <Heading3 className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Small heading</span>
-                </button>
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().toggleBulletList().run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <List className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Bulleted list</span>
+              </button>
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().toggleOrderedList().run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <ListOrdered className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Numbered list</span>
+              </button>
 
-                <hr className="my-1 border-[var(--border-hairline)]" />
+              <hr className="my-1 border-[var(--border-hairline)]" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().toggleBulletList().run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              {/* Side Cascading Flyout: Mention */}
+              <Popover
+                open={insertOpen && insertSubmenu === "mention"}
+                onOpenChange={(open) => {
+                  if (!open && insertSubmenu === "mention") setInsertSubmenu("none");
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    onMouseEnter={() => openInsertSubmenu("mention")}
+                    onMouseLeave={scheduleInsertSubmenuClose}
+                    onClick={() =>
+                      setInsertSubmenu((prev) => (prev === "mention" ? "none" : "mention"))
+                    }
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-elevated)]",
+                      insertSubmenu === "mention" && "bg-[var(--bg-elevated)]"
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <AtSign className="h-4 w-4 text-[var(--ink-muted)]" />
+                      <span>Mention</span>
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  data-editor-submenu="true"
+                  side="right"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  onMouseEnter={cancelInsertSubmenuClose}
+                  onMouseLeave={scheduleInsertSubmenuClose}
+                  className="w-[232px] space-y-0.5 p-1.5"
                 >
-                  <List className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Bulleted list</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().toggleOrderedList().run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <ListOrdered className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Numbered list</span>
-                </button>
+                  {members.length === 0 ? (
+                    <p className="px-2.5 py-2 text-[12px] text-[var(--ink-muted)]">
+                      No members available.
+                    </p>
+                  ) : (
+                    members.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          selectMentionMember(m);
+                          setInsertOpen(false);
+                          setInsertSubmenu("none");
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <MemberAvatar member={m} size="sm" />
+                          <span className="truncate">{m.name}</span>
+                        </span>
+                        <span className="tabular-mono text-[12px] text-[var(--ink-muted)]">
+                          @{m.handle}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </PopoverContent>
+              </Popover>
 
-                <hr className="my-1 border-[var(--border-hairline)]" />
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  setInsertOpen(false);
+                  openLinkEmbed();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <Link2 className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Embed link</span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setInsertSubmenu("mention")}
-                  className="flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <AtSign className="h-4 w-4 text-[var(--ink-muted)]" />
-                    <span>Mention</span>
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-                </button>
+              <hr className="my-1 border-[var(--border-hairline)]" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInsertOpen(false);
-                    openLinkEmbed();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              {/* Side Cascading Flyout: Table Size Picker (Asana style) */}
+              <Popover
+                open={insertOpen && insertSubmenu === "table"}
+                onOpenChange={(open) => {
+                  if (!open && insertSubmenu === "table") setInsertSubmenu("none");
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    onMouseEnter={() => openInsertSubmenu("table")}
+                    onMouseLeave={scheduleInsertSubmenuClose}
+                    onClick={() =>
+                      setInsertSubmenu((prev) => (prev === "table" ? "none" : "table"))
+                    }
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-elevated)]",
+                      insertSubmenu === "table" && "bg-[var(--bg-elevated)]"
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Table2 className="h-4 w-4 text-[var(--ink-muted)]" />
+                      <span>Table</span>
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  data-editor-submenu="true"
+                  side="right"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  onMouseEnter={cancelInsertSubmenuClose}
+                  onMouseLeave={scheduleInsertSubmenuClose}
+                  className="w-auto p-1"
                 >
-                  <Link2 className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Embed link</span>
-                </button>
+                  <TableSizePicker
+                    onInsert={(rows, cols) => {
+                      editor
+                        .chain()
+                        .focus()
+                        .insertTable({ rows, cols, withHeaderRow: true })
+                        .run();
+                      setInsertOpen(false);
+                      setInsertSubmenu("none");
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
 
-                <hr className="my-1 border-[var(--border-hairline)]" />
-
-                <button
-                  type="button"
-                  onClick={() => setInsertSubmenu("table")}
-                  className="flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Table2 className="h-4 w-4 text-[var(--ink-muted)]" />
-                    <span>Table</span>
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().setHorizontalRule().run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <Minus className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Divider</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().toggleBlockquote().run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <TextQuote className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Quote</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    editor.chain().focus().toggleCodeBlock().run();
-                    setInsertOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <FileCode2 className="h-4 w-4 text-[var(--ink-muted)]" />
-                  <span>Code block</span>
-                </button>
-              </div>
-            )}
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().setHorizontalRule().run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <Minus className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Divider</span>
+              </button>
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().toggleBlockquote().run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <TextQuote className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Quote</span>
+              </button>
+              <button
+                type="button"
+                onMouseEnter={() => setInsertSubmenu("none")}
+                onClick={() => {
+                  editor.chain().focus().toggleCodeBlock().run();
+                  setInsertOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <FileCode2 className="h-4 w-4 text-[var(--ink-muted)]" />
+                <span>Code block</span>
+              </button>
+            </div>
           </PopoverContent>
         </Popover>
 
@@ -945,8 +1038,17 @@ export function RichTextEditor({
           );
         })}
 
-        {/* Overflow Menu (...) */}
-        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+        {/* Overflow Menu (...) with Side Table Size Picker Flyout */}
+        <Popover
+          open={moreOpen}
+          onOpenChange={(open) => {
+            setMoreOpen(open);
+            if (!open) {
+              cancelMoreTableClose();
+              setMoreTableOpen(false);
+            }
+          }}
+        >
           <PopoverTrigger asChild>
             <button
               type="button"
@@ -957,9 +1059,15 @@ export function RichTextEditor({
               <MoreHorizontal className="h-3.5 w-3.5" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" sideOffset={6} className="w-[196px] p-1.5">
+          <PopoverContent
+            align="end"
+            sideOffset={6}
+            onInteractOutside={ignoreSubmenuInteractOutside}
+            className="w-[196px] p-1.5"
+          >
             <button
               type="button"
+              onMouseEnter={() => setMoreTableOpen(false)}
               onClick={() => {
                 editor.chain().focus().setHorizontalRule().run();
                 setMoreOpen(false);
@@ -969,21 +1077,62 @@ export function RichTextEditor({
               <Minus className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
               <span>Insert divider</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMoreOpen(false);
-                setInsertOpen(true);
-                setInsertSubmenu("table");
+
+            <Popover
+              open={moreOpen && moreTableOpen}
+              onOpenChange={(open) => {
+                if (!open) setMoreTableOpen(false);
               }}
-              className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
             >
-              <Table2 className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-              <span>Insert table</span>
-            </button>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  onMouseEnter={() => {
+                    cancelMoreTableClose();
+                    setMoreTableOpen(true);
+                  }}
+                  onMouseLeave={scheduleMoreTableClose}
+                  onClick={() => setMoreTableOpen((prev) => !prev)}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-elevated)]",
+                    moreTableOpen && "bg-[var(--bg-elevated)]"
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <Table2 className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                    <span>Insert table</span>
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                data-editor-submenu="true"
+                side="right"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+                onMouseEnter={cancelMoreTableClose}
+                onMouseLeave={scheduleMoreTableClose}
+                className="w-auto p-1"
+              >
+                <TableSizePicker
+                  onInsert={(rows, cols) => {
+                    editor
+                      .chain()
+                      .focus()
+                      .insertTable({ rows, cols, withHeaderRow: true })
+                      .run();
+                    setMoreOpen(false);
+                    setMoreTableOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+
             <hr className="my-1 border-[var(--border-hairline)]" />
             <button
               type="button"
+              onMouseEnter={() => setMoreTableOpen(false)}
               onClick={() => {
                 editor.chain().focus().unsetAllMarks().clearNodes().run();
                 setMoreOpen(false);

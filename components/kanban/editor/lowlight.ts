@@ -1,0 +1,35 @@
+import { createLowlight } from "lowlight";
+import javascript from "highlight.js/lib/languages/javascript";
+import typescript from "highlight.js/lib/languages/typescript";
+import python from "highlight.js/lib/languages/python";
+import java from "highlight.js/lib/languages/java";
+import sql from "highlight.js/lib/languages/sql";
+import xml from "highlight.js/lib/languages/xml";
+import css from "highlight.js/lib/languages/css";
+import json from "highlight.js/lib/languages/json";
+import bash from "highlight.js/lib/languages/bash";
+import go from "highlight.js/lib/languages/go";
+import rust from "highlight.js/lib/languages/rust";
+import markdown from "highlight.js/lib/languages/markdown";
+import yaml from "highlight.js/lib/languages/yaml";
+import cpp from "highlight.js/lib/languages/cpp";
+import php from "highlight.js/lib/languages/php";
+
+export const editorLowlight = createLowlight();
+
+editorLowlight.register("javascript", javascript);
+editorLowlight.register("typescript", typescript);
+editorLowlight.register("python", python);
+editorLowlight.register("java", java);
+editorLowlight.register("sql", sql);
+editorLowlight.register("xml", xml);
+editorLowlight.register("html", xml);
+editorLowlight.register("css", css);
+editorLowlight.register("json", json);
+editorLowlight.register("bash", bash);
+editorLowlight.register("go", go);
+editorLowlight.register("rust", rust);
+editorLowlight.register("markdown", markdown);
+editorLowlight.register("yaml", yaml);
+editorLowlight.register("cpp", cpp);
+editorLowlight.register("php", php);

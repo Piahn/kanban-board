@@ -1,9 +1,5 @@
-import { KanbanBoard } from "@/components/kanban/KanbanBoard";
+import { KanbanWorkspace } from "@/components/kanban/KanbanWorkspace";
 
 export default function HomePage() {
-  return (
-    <main>
-      <KanbanBoard />
-    </main>
-  );
+  return <KanbanWorkspace />;
 }

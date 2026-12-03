@@ -1,263 +1,216 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  createParagraphDoc,
+  Lane,
+  LANE_COLOR_DOT_CLASS,
+  Member,
+  STORY_POINT_OPTIONS,
+  TaskStatus,
+} from "@/lib/schemas/board";
+import { CreateTaskInput } from "@/store/useKanbanStore";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { TaskStatus, TaskPriority, CreateTaskInput } from "@/types/task";
-import { PlusCircle, Loader2, CheckCircle2, Clock, ListTodo } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { DatePickerField } from "./DatePickerField";
 
 interface CreateTaskDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
-  defaultStatus?: TaskStatus;
-  onSubmit: (input: CreateTaskInput) => Promise<boolean>;
+  open: boolean;
+  defaultStatus: TaskStatus;
+  lanes: Lane[];
+  members: Member[];
+  onOpenChange: (open: boolean) => void;
+  onCreate: (input: CreateTaskInput) => Promise<void>;
 }
 
 export function CreateTaskDialog({
-  isOpen,
-  onClose,
-  defaultStatus = "todo",
-  onSubmit,
+  open,
+  defaultStatus,
+  lanes,
+  members,
+  onOpenChange,
+  onCreate,
 }: CreateTaskDialogProps) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [status, setStatus] = useState<TaskStatus>(defaultStatus);
-  const [priority, setPriority] = useState<TaskPriority>("medium");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const sortedLanes = useMemo(
+    () => [...lanes].sort((a, b) => a.order - b.order),
+    [lanes]
+  );
 
-  // Sync default status when opened
-  React.useEffect(() => {
-    if (isOpen) {
-      setStatus(defaultStatus);
+  const [title, setTitle] = useState("");
+  const [status, setStatus] = useState<TaskStatus>(defaultStatus);
+  const [assigneeId, setAssigneeId] = useState<string>("__unassigned__");
+  const [storyPoints, setStoryPoints] = useState<string>("__none__");
+  const [dueDate, setDueDate] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (open) {
       setTitle("");
-      setDescription("");
-      setPriority("medium");
-      setError(null);
+      const validDefault = sortedLanes.some((l) => l.id === defaultStatus)
+        ? defaultStatus
+        : (sortedLanes[0]?.id ?? "todo");
+      setStatus(validDefault);
+      setAssigneeId("__unassigned__");
+      setStoryPoints("__none__");
+      setDueDate(null);
+      setNotes("");
     }
-  }, [isOpen, defaultStatus]);
+  }, [open, defaultStatus, sortedLanes]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setError("Judul task tidak boleh kosong");
-      return;
-    }
-
+    const trimmed = title.trim();
+    if (!trimmed) return;
     setIsSubmitting(true);
-    setError(null);
-
-    const success = await onSubmit({
-      title: title.trim(),
-      description: description.trim(),
+    await onCreate({
+      title: trimmed,
       status,
-      priority,
+      assigneeId: assigneeId === "__unassigned__" ? null : assigneeId,
+      storyPoints: storyPoints === "__none__" ? null : Number(storyPoints),
+      dueDate,
+      description: createParagraphDoc(notes),
     });
-
     setIsSubmitting(false);
-
-    if (success) {
-      onClose();
-    } else {
-      setError("Gagal menambahkan task. Silakan coba lagi.");
-    }
+    onOpenChange(false);
   };
 
-  const statusOptions: { id: TaskStatus; label: string; icon: React.ReactNode; color: string }[] = [
-    {
-      id: "todo",
-      label: "To Do",
-      icon: <ListTodo className="h-3.5 w-3.5 text-blue-500" />,
-      color: "border-blue-400/50 text-blue-700 dark:text-blue-300 bg-blue-50/90 dark:bg-blue-950/60 shadow-sm",
-    },
-    {
-      id: "in_progress",
-      label: "In Progress",
-      icon: <Clock className="h-3.5 w-3.5 text-amber-500" />,
-      color: "border-amber-400/50 text-amber-700 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/60 shadow-sm",
-    },
-    {
-      id: "done",
-      label: "Done",
-      icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />,
-      color: "border-emerald-400/50 text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 shadow-sm",
-    },
-  ];
-
-  const priorityOptions: { id: TaskPriority; label: string; dotColor: string; activeClass: string }[] = [
-    {
-      id: "low",
-      label: "Rendah",
-      dotColor: "bg-emerald-500",
-      activeClass: "bg-emerald-50/90 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 shadow-sm",
-    },
-    {
-      id: "medium",
-      label: "Sedang",
-      dotColor: "bg-amber-500",
-      activeClass: "bg-amber-50/90 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 shadow-sm",
-    },
-    {
-      id: "high",
-      label: "Tinggi",
-      dotColor: "bg-rose-500",
-      activeClass: "bg-rose-50/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 shadow-sm",
-    },
-  ];
-
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[480px]">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[500px]">
         <DialogHeader>
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900 shadow-sm">
-              <PlusCircle className="h-5 w-5" />
-            </div>
-            <DialogTitle>Tambah Task Baru</DialogTitle>
-          </div>
+          <DialogTitle>Create task</DialogTitle>
           <DialogDescription>
-            Buat tugas baru untuk tim Anda dengan detail judul, deskripsi, dan prioritas.
+            Add a task to your local drafting board. You can expand full specs and subtasks in the inspector.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
-          {error && (
-            <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/50 p-3 text-xs font-medium text-rose-600 dark:text-rose-300 border border-rose-200/50 dark:border-rose-800">
-              {error}
-            </div>
-          )}
-
-          {/* Title */}
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-wide uppercase">
-              Judul Task <span className="text-rose-500">*</span>
+            <label
+              htmlFor="create-task-title"
+              className="text-[13px] font-medium text-[var(--ink-primary)]"
+            >
+              Title
             </label>
             <Input
-              placeholder="Contoh: Implementasi Otentikasi Hono"
+              id="create-task-title"
+              autoFocus
+              required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              disabled={isSubmitting}
-              autoFocus
+              placeholder="Backend product filtering by price range"
             />
           </div>
 
-          {/* Description */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-[13px] text-[var(--ink-muted)]">Category</label>
+              <Select value={status} onValueChange={(v) => setStatus(v)}>
+                <SelectTrigger aria-label="Category">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sortedLanes.map((lane) => (
+                    <SelectItem key={lane.id} value={lane.id}>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            "inline-block h-[6px] w-[6px] rounded-full",
+                            LANE_COLOR_DOT_CLASS[lane.color]
+                          )}
+                        />
+                        <span>{lane.label}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[13px] text-[var(--ink-muted)]">Assignee</label>
+              <Select value={assigneeId} onValueChange={setAssigneeId}>
+                <SelectTrigger aria-label="Assignee">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__unassigned__">Unassigned</SelectItem>
+                  {members.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-[13px] text-[var(--ink-muted)]">Story points</label>
+              <Select value={storyPoints} onValueChange={setStoryPoints}>
+                <SelectTrigger aria-label="Story points" className="tabular-mono">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">None</SelectItem>
+                  {STORY_POINT_OPTIONS.map((pt) => (
+                    <SelectItem key={pt} value={String(pt)}>
+                      {pt} pt
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[13px] text-[var(--ink-muted)]">Due date</label>
+              <DatePickerField
+                value={dueDate}
+                onChange={setDueDate}
+                variant="input"
+                ariaLabel="Due date"
+              />
+            </div>
+          </div>
+
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-wide uppercase">
-              Deskripsi
+            <label htmlFor="create-task-notes" className="text-[13px] text-[var(--ink-muted)]">
+              Initial notes (optional)
             </label>
-            <Textarea
-              placeholder="Berikan ringkasan atau langkah pengerjaan tugas..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={isSubmitting}
+            <textarea
+              id="create-task-notes"
               rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Outline acceptance criteria or context..."
+              className="w-full resize-none rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-2 text-[13px] leading-[1.5] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-cobalt)]"
             />
           </div>
 
-          {/* Smooth Status Selector */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-wide uppercase flex items-center justify-between">
-              <span>Kolom Status</span>
-              <span className="text-[11px] font-medium text-slate-400 capitalize">
-                Dipilih: {status.replace("_", " ")}
-              </span>
-            </label>
-            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 p-1.5 border border-slate-200/60 dark:border-slate-700/60">
-              {statusOptions.map((opt) => {
-                const isSelected = status === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setStatus(opt.id)}
-                    disabled={isSubmitting}
-                    className={cn(
-                      "flex items-center justify-center gap-1.5 h-10 rounded-xl text-xs font-medium transition-all duration-300 ease-out select-none",
-                      isSelected
-                        ? cn("border font-bold scale-[1.02]", opt.color)
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-white/60 dark:hover:bg-slate-700 active:scale-95"
-                    )}
-                  >
-                    {opt.icon}
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Smooth Priority Selector */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-wide uppercase flex items-center justify-between">
-              <span>Tingkat Prioritas</span>
-              <span className="text-[11px] font-medium text-slate-400 capitalize">
-                Prioritas: {priority}
-              </span>
-            </label>
-            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 p-1.5 border border-slate-200/60 dark:border-slate-700/60">
-              {priorityOptions.map((opt) => {
-                const isSelected = priority === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setPriority(opt.id)}
-                    disabled={isSubmitting}
-                    className={cn(
-                      "flex items-center justify-center gap-2 h-10 rounded-xl text-xs font-medium transition-all duration-300 ease-out select-none",
-                      isSelected
-                        ? cn("border font-bold scale-[1.02]", opt.activeClass)
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-white/60 dark:hover:bg-slate-700 active:scale-95"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "h-2 w-2 rounded-full transition-transform duration-300",
-                        opt.dotColor,
-                        isSelected ? "scale-125 ring-2 ring-white dark:ring-slate-900" : "opacity-50"
-                      )}
-                    />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <DialogFooter className="pt-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Batal
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
             </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={isSubmitting || !title.trim()}
-              className="min-w-[120px]"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  <span>Menyimpan...</span>
-                </>
-              ) : (
-                <span>Simpan Task</span>
-              )}
+            <Button type="submit" disabled={!title.trim() || isSubmitting}>
+              Create task
             </Button>
           </DialogFooter>
         </form>

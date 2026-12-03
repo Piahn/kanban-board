@@ -3,36 +3,376 @@
 @tailwind utilities;
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --neu-base: #f8fafc;
-  --neu-surface: #ffffff;
-  --neu-border: #e2e8f0;
+  /* Nocturnal Drafting Desk — Light Mode */
+  --bg-canvas: #F2F4F7;
+  --bg-surface: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F8FAFC;
+  --border-hairline: #D8DDE6;
+  --border-strong: #B8C1D1;
+  --ink-primary: #161922;
+  --ink-muted: #5C6577;
+  --accent-cobalt: #2563EB;
+  --status-amber: #C27803;
+  --status-sage: #1F7A54;
+  --status-crimson: #C83232;
+  --canvas-dot: rgba(15, 23, 42, 0.08);
+  --shadow-overlay: 0 12px 28px rgba(15, 23, 42, 0.10);
+  --shadow-card-inset: none;
+
+  /* Shadcn/UI token bindings */
+  --background: var(--bg-canvas);
+  --foreground: var(--ink-primary);
+  --card: var(--bg-card);
+  --card-foreground: var(--ink-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--ink-primary);
+  --primary: var(--accent-cobalt);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--bg-elevated);
+  --secondary-foreground: var(--ink-primary);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--border-hairline);
+  --input: var(--border-hairline);
+  --ring: var(--accent-cobalt);
 }
 
 .dark {
-  --background: #090d16;
-  --foreground: #f1f5f9;
-  --neu-base: #090d16;
-  --neu-surface: #111827;
-  --neu-border: #1e293b;
+  /* Nocturnal Drafting Desk — Dark Mode (Default) */
+  --bg-canvas: #181A1F;
+  --bg-surface: #20232A;
+  --bg-card: #262A33;
+  --bg-elevated: #2C313C;
+  --border-hairline: #2E333E;
+  --border-strong: #3E4554;
+  --ink-primary: #E6E9EF;
+  --ink-muted: #8A93A2;
+  --accent-cobalt: #4C82FB;
+  --status-amber: #DFA355;
+  --status-sage: #4FA882;
+  --status-crimson: #E05D5D;
+  --canvas-dot: rgba(255, 255, 255, 0.06);
+  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.38);
+  --shadow-card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+
+  /* Shadcn/UI token bindings */
+  --background: var(--bg-canvas);
+  --foreground: var(--ink-primary);
+  --card: var(--bg-card);
+  --card-foreground: var(--ink-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--ink-primary);
+  --primary: var(--accent-cobalt);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--bg-elevated);
+  --secondary-foreground: var(--ink-primary);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--border-hairline);
+  --input: var(--border-hairline);
+  --ring: var(--accent-cobalt);
 }
 
-* {
-  transition: background-color 0.25s ease, border-color 0.25s ease;
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans), "IBM Plex Sans", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Accessible keyboard focus visible everywhere */
+  *:focus-visible {
+    outline: 2px solid var(--accent-cobalt);
+    outline-offset: 2px;
+  }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
-  min-height: 100vh;
+/* Open 24px 1px dot-grid drafting table surface */
+.drafting-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(circle, var(--canvas-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.tabular-mono {
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tiptap rich-text editor typography (14px / 1.6, max 70ch) */
+.drafting-prose {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-primary);
+  max-width: 70ch;
+  outline: none;
+}
+
+.drafting-prose p {
+  margin: 0.4em 0;
+}
+
+.drafting-prose p:first-child {
+  margin-top: 0;
+}
+
+.drafting-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.drafting-prose h1,
+.drafting-prose h2,
+.drafting-prose h3 {
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin: 0.9em 0 0.35em;
+  line-height: 1.35;
+}
+
+.drafting-prose h1 {
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+
+.drafting-prose h2 {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.drafting-prose h3 {
+  font-size: 15px;
+}
+
+.drafting-prose hr {
+  border: none;
+  border-top: 1px solid var(--border-hairline);
+  margin: 0.9em 0;
+}
+
+.drafting-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  font-size: 13px;
+  table-layout: fixed;
+}
+
+.drafting-prose th,
+.drafting-prose td {
+  border: 1px solid var(--border-hairline);
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  min-width: 64px;
+  position: relative;
+}
+
+.drafting-prose th {
+  background-color: var(--bg-elevated);
+  font-weight: 600;
+}
+
+.drafting-prose .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent-cobalt) 14%, transparent);
+  pointer-events: none;
+}
+
+.drafting-prose ul {
+  list-style-type: disc;
+  padding-left: 1.25rem;
+  margin: 0.45em 0;
+}
+
+.drafting-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.25rem;
+  margin: 0.45em 0;
+}
+
+.drafting-prose li {
+  margin: 0.2em 0;
+}
+
+.drafting-prose code {
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  padding: 0.1rem 0.35rem;
+}
+
+.drafting-prose pre:not(.asana-code-pre) {
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  padding: 0.75rem;
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+
+.drafting-prose pre.asana-code-pre {
+  background: transparent;
+  border: none;
   margin: 0;
-  padding: 0;
-  -webkit-font-smoothing: antialiased;
+  padding: 0 0.875rem;
 }
 
-/* Custom Soft Scrollbar */
+.drafting-prose pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Syntax Highlighting (highlight.js / lowlight) — Light Mode */
+.drafting-prose .hljs-comment,
+.drafting-prose .hljs-quote {
+  color: #6a737d;
+  font-style: italic;
+}
+
+.drafting-prose .hljs-keyword,
+.drafting-prose .hljs-selector-tag,
+.drafting-prose .hljs-deletion {
+  color: #a626a4;
+}
+
+.drafting-prose .hljs-variable,
+.drafting-prose .hljs-template-variable,
+.drafting-prose .hljs-variable\.language_,
+.drafting-prose .hljs-tag,
+.drafting-prose .hljs-name,
+.drafting-prose .hljs-selector-id,
+.drafting-prose .hljs-selector-class {
+  color: #e45649;
+}
+
+.drafting-prose .hljs-title,
+.drafting-prose .hljs-title\.function_,
+.drafting-prose .hljs-section,
+.drafting-prose .hljs-property {
+  color: #4078f2;
+}
+
+.drafting-prose .hljs-title\.class_,
+.drafting-prose .hljs-type,
+.drafting-prose .hljs-built_in,
+.drafting-prose .hljs-attribute {
+  color: #c18401;
+}
+
+.drafting-prose .hljs-string,
+.drafting-prose .hljs-symbol,
+.drafting-prose .hljs-bullet,
+.drafting-prose .hljs-addition,
+.drafting-prose .hljs-regexp {
+  color: #50a14f;
+}
+
+.drafting-prose .hljs-number,
+.drafting-prose .hljs-literal,
+.drafting-prose .hljs-meta,
+.drafting-prose .hljs-attr {
+  color: #986801;
+}
+
+.drafting-prose .hljs-operator,
+.drafting-prose .hljs-punctuation {
+  color: #383a42;
+}
+
+/* Syntax Highlighting (highlight.js / lowlight) — Dark Mode (One Dark harmony) */
+.dark .drafting-prose .hljs-comment,
+.dark .drafting-prose .hljs-quote {
+  color: #7f8796;
+  font-style: italic;
+}
+
+.dark .drafting-prose .hljs-keyword,
+.dark .drafting-prose .hljs-selector-tag,
+.dark .drafting-prose .hljs-deletion {
+  color: #c678dd;
+}
+
+.dark .drafting-prose .hljs-variable,
+.dark .drafting-prose .hljs-template-variable,
+.dark .drafting-prose .hljs-variable\.language_,
+.dark .drafting-prose .hljs-tag,
+.dark .drafting-prose .hljs-name,
+.dark .drafting-prose .hljs-selector-id,
+.dark .drafting-prose .hljs-selector-class {
+  color: #e06c75;
+}
+
+.dark .drafting-prose .hljs-title,
+.dark .drafting-prose .hljs-title\.function_,
+.dark .drafting-prose .hljs-section,
+.dark .drafting-prose .hljs-property {
+  color: #e5c07b;
+}
+
+.dark .drafting-prose .hljs-title\.class_,
+.dark .drafting-prose .hljs-type,
+.dark .drafting-prose .hljs-built_in,
+.dark .drafting-prose .hljs-attribute {
+  color: #61afef;
+}
+
+.dark .drafting-prose .hljs-string,
+.dark .drafting-prose .hljs-symbol,
+.dark .drafting-prose .hljs-bullet,
+.dark .drafting-prose .hljs-addition,
+.dark .drafting-prose .hljs-regexp {
+  color: #98c379;
+}
+
+.dark .drafting-prose .hljs-number,
+.dark .drafting-prose .hljs-literal,
+.dark .drafting-prose .hljs-meta,
+.dark .drafting-prose .hljs-attr {
+  color: #d19a66;
+}
+
+.dark .drafting-prose .hljs-operator,
+.dark .drafting-prose .hljs-punctuation {
+  color: #abb2bf;
+}
+
+.drafting-prose a {
+  color: var(--accent-cobalt);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.drafting-prose blockquote {
+  border-left: 2px solid var(--border-strong);
+  padding-left: 0.75rem;
+  color: var(--ink-muted);
+  margin: 0.5em 0;
+}
+
+.drafting-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--ink-muted);
+  pointer-events: none;
+  height: 0;
+}
+
+/* Quiet drafting scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -43,19 +383,21 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--border-hairline);
   border-radius: 9999px;
-  transition: background-color 0.2s;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--border-strong);
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

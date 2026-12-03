@@ -1,250 +1,252 @@
 "use client";
 
-import React, { useState } from "react";
-import { Task, TaskStatus } from "@/types/task";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import React from "react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Calendar,
-  ChevronLeft,
+  Check,
+  CheckSquare,
   ChevronRight,
-  MoreVertical,
-  Pencil,
-  Trash2,
+  GitBranch,
+  MessageSquare,
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+import { Member, Task } from "@/lib/schemas/board";
+import { cn, formatDueDate, isTaskOverdue } from "@/lib/utils";
+import { MemberAvatar } from "./MemberAvatar";
 
 interface TaskCardProps {
   task: Task;
-  onEdit: (task: Task) => void;
-  onDelete: (task: Task) => void;
-  onMove: (taskId: string, newStatus: TaskStatus) => void;
-  onDragStart: (e: React.DragEvent, taskId: string) => void;
+  member: Member | undefined;
+  isSelected: boolean;
+  isLaneDone: boolean;
+  hasActiveBlocker: boolean;
+  subtasksExpanded?: boolean;
+  onSelect: (taskId: string) => void;
+  onToggleSubtasksExpand?: (taskId: string) => void;
+  onToggleSubtask?: (taskId: string, subtaskId: string) => void;
+  onOpenSubtask?: (taskId: string, subtaskId: string) => void;
+  isDragOverlay?: boolean;
 }
 
 export function TaskCard({
   task,
-  onEdit,
-  onDelete,
-  onMove,
-  onDragStart,
+  member,
+  isSelected,
+  isLaneDone,
+  hasActiveBlocker,
+  subtasksExpanded = false,
+  onSelect,
+  onToggleSubtasksExpand,
+  onToggleSubtask,
+  onOpenSubtask,
+  isDragOverlay = false,
 }: TaskCardProps) {
-  const [isDragging, setIsDragging] = useState(false);
-
-  // Status transitions
-  const canMoveLeft = task.status === "in_progress" || task.status === "done";
-  const canMoveRight = task.status === "todo" || task.status === "in_progress";
-
-  const getPrevStatus = (current: TaskStatus): TaskStatus => {
-    if (current === "done") return "in_progress";
-    return "todo";
-  };
-
-  const getNextStatus = (current: TaskStatus): TaskStatus => {
-    if (current === "todo") return "in_progress";
-    return "done";
-  };
-
-  const priorityConfig = {
-    low: {
-      label: "Rendah",
-      dot: "bg-emerald-500",
-      badge: "bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/40",
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: task.id,
+    data: {
+      type: "task",
+      task,
     },
-    medium: {
-      label: "Sedang",
-      dot: "bg-amber-500",
-      badge: "bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/40",
-    },
-    high: {
-      label: "Tinggi",
-      dot: "bg-rose-500",
-      badge: "bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200/60 dark:border-rose-800/40",
-    },
-  };
-
-  // Deterministic assignee avatar initial based on task ID
-  const assignees = [
-    { name: "Hosea R.", initials: "HR", bg: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300" },
-    { name: "Sarah K.", initials: "SK", bg: "bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300" },
-    { name: "David L.", initials: "DL", bg: "bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300" },
-  ];
-  const charCode = task.title.charCodeAt(0) || 0;
-  const assignee = assignees[charCode % assignees.length];
-
-  const formattedDate = new Date(task.createdAt).toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
+    disabled: isDragOverlay,
   });
 
-  const handleDragStart = (e: React.DragEvent) => {
-    setIsDragging(true);
-    e.dataTransfer.setData("text/plain", task.id);
-    e.dataTransfer.effectAllowed = "move";
-    onDragStart(e, task.id);
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
   };
 
-  const handleDragEnd = () => {
-    setIsDragging(false);
-  };
+  const completedSubtasks = task.subtasks.filter((s) => s.completed).length;
+  const totalSubtasks = task.subtasks.length;
+  const allSubtasksDone = totalSubtasks > 0 && completedSubtasks === totalSubtasks;
+  const overdue = isTaskOverdue(task.dueDate, isLaneDone);
 
   return (
     <div
-      draggable
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
+      ref={isDragOverlay ? undefined : setNodeRef}
+      style={isDragOverlay ? undefined : style}
+      {...(isDragOverlay ? {} : attributes)}
+      {...(isDragOverlay ? {} : listeners)}
+      role="button"
+      tabIndex={isDragOverlay ? -1 : 0}
+      aria-pressed={isSelected}
+      aria-label={`${task.id} ${task.title}`}
+      onClick={() => {
+        if (!isDragOverlay) onSelect(task.id);
+      }}
+      onKeyDown={(e) => {
+        if (isDragOverlay) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(task.id);
+        }
+      }}
       className={cn(
-        "group relative rounded-2xl p-4 select-none cursor-grab active:cursor-grabbing",
-        "transition-all duration-200 ease-out",
-        "bg-white dark:bg-slate-900/90",
-        "border border-slate-200/70 dark:border-slate-800/80",
-        "shadow-neu-flat-sm dark:shadow-neu-dark-sm",
-        "hover:-translate-y-1 hover:shadow-neu-flat dark:hover:shadow-neu-dark-flat hover:border-slate-300 dark:hover:border-slate-700",
-        isDragging && "opacity-35 scale-[0.98] rotate-1 border-dashed border-2 border-indigo-500 shadow-none"
+        "group relative select-none rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 text-left shadow-card-inset transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]",
+        isSelected
+          ? "border-l-2 border-l-[var(--accent-cobalt)] border-r-[var(--border-strong)] border-y-[var(--border-strong)]"
+          : "hover:border-[var(--border-strong)]",
+        isDragging && "opacity-35",
+        isDragOverlay && "cursor-grabbing border-[var(--border-strong)] shadow-overlay"
       )}
     >
-      {/* Top Bar: Priority Badge & Actions */}
-      <div className="flex items-center justify-between gap-2 mb-2.5">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase border",
-            priorityConfig[task.priority].badge
-          )}
-        >
-          <span className={cn("h-1.5 w-1.5 rounded-full", priorityConfig[task.priority].dot)} />
-          {priorityConfig[task.priority].label}
+      {/* Top Row: Monospace Task ID & Story Points */}
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="tabular-mono text-[12px] font-medium leading-[1.2] text-[var(--ink-muted)]">
+          {task.id}
         </span>
-
-        {/* Dropdown Actions */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <MoreVertical className="h-3.5 w-3.5" />
-              <span className="sr-only">Menu Opsi</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            className="w-44 rounded-2xl bg-white dark:bg-slate-900 p-1.5 shadow-neu-flat dark:shadow-neu-dark-flat border border-slate-100 dark:border-slate-800"
-          >
-            <DropdownMenuItem
-              onClick={() => onEdit(task)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <Pencil className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Edit Task</span>
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator className="my-1 h-px bg-slate-100 dark:bg-slate-800" />
-
-            {canMoveLeft && (
-              <DropdownMenuItem
-                onClick={() => onMove(task.id, getPrevStatus(task.status))}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <ChevronLeft className="h-3.5 w-3.5 text-slate-400" />
-                <span>Pindah ke {getPrevStatus(task.status) === "todo" ? "To Do" : "In Progress"}</span>
-              </DropdownMenuItem>
-            )}
-
-            {canMoveRight && (
-              <DropdownMenuItem
-                onClick={() => onMove(task.id, getNextStatus(task.status))}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                <span>Pindah ke {getNextStatus(task.status) === "in_progress" ? "In Progress" : "Done"}</span>
-              </DropdownMenuItem>
-            )}
-
-            <DropdownMenuSeparator className="my-1 h-px bg-slate-100 dark:bg-slate-800" />
-
-            <DropdownMenuItem
-              onClick={() => onDelete(task)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Hapus Task</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {task.storyPoints !== null && (
+          <span className="tabular-mono text-[12px] font-medium leading-[1.2] text-[var(--ink-muted)]">
+            {task.storyPoints}pt
+          </span>
+        )}
       </div>
 
-      {/* Title */}
-      <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug tracking-tight mb-1.5 line-clamp-2">
+      {/* Card Title (14px / 1.45 / weight 500, max 2 lines) */}
+      <h3 className="line-clamp-2 text-[14px] font-medium leading-[1.45] text-[var(--ink-primary)]">
         {task.title}
-      </h4>
+      </h3>
 
-      {/* Description */}
-      {task.description && (
-        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 mb-3">
-          {task.description}
-        </p>
-      )}
-
-      {/* Footer: Date, Assignee Avatar & Quick Shift Buttons */}
-      <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400">
-        <div className="flex items-center gap-2">
-          {/* Mini Assignee Pill */}
-          <div
-            title={`Ditugaskan: ${assignee.name}`}
-            className={cn(
-              "flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold select-none",
-              assignee.bg
-            )}
-          >
-            {assignee.initials}
-          </div>
-          <div className="flex items-center gap-1 font-medium text-slate-400 dark:text-slate-500">
-            <Calendar className="h-3 w-3" />
-            <span>{formattedDate}</span>
-          </div>
+      {/* Bottom Row: Assignee + compact metadata signals */}
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <MemberAvatar member={member} size="sm" />
+          {task.dueDate && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-[12px] leading-[1.2]",
+                overdue ? "font-medium text-[var(--status-crimson)]" : "text-[var(--ink-muted)]"
+              )}
+              title={
+                overdue
+                  ? `Overdue (${formatDueDate(task.dueDate)})`
+                  : `Due ${formatDueDate(task.dueDate)}`
+              }
+            >
+              <Calendar className="h-3 w-3 shrink-0" />
+              <span>{formatDueDate(task.dueDate).replace(/, \d{4}$/, "")}</span>
+            </span>
+          )}
         </div>
 
-        {/* Quick Shift buttons */}
-        <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
-          {canMoveLeft && (
-            <Button
-              variant="secondary"
-              size="icon"
-              title={`Pindah ke ${getPrevStatus(task.status)}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onMove(task.id, getPrevStatus(task.status));
-              }}
-              className="h-6 w-6 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-0 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-50"
+        <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)]">
+          {task.dependsOn.length > 0 && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-0.5 tabular-mono",
+                hasActiveBlocker ? "text-[var(--status-amber)]" : "text-[var(--ink-muted)]"
+              )}
+              title={
+                hasActiveBlocker
+                  ? `Blocked by ${task.dependsOn.join(", ")}`
+                  : `Depends on ${task.dependsOn.join(", ")} (completed)`
+              }
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
+              <GitBranch className="h-3 w-3" />
+              <span>{task.dependsOn.length}</span>
+            </span>
           )}
 
-          {canMoveRight && (
-            <Button
-              variant="secondary"
-              size="icon"
-              title={`Pindah ke ${getNextStatus(task.status)}`}
+          <span
+            className="inline-flex items-center gap-1 tabular-mono"
+            title={`${task.comments.length} comments`}
+          >
+            <MessageSquare className="h-3 w-3" />
+            <span>{task.comments.length}</span>
+          </span>
+
+          {totalSubtasks > 0 && (
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onMove(task.id, getNextStatus(task.status));
+                onToggleSubtasksExpand?.(task.id);
               }}
-              className="h-6 w-6 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-0 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-50"
+              aria-expanded={subtasksExpanded}
+              aria-label={subtasksExpanded ? "Collapse subtasks" : "Expand subtasks"}
+              title={`${completedSubtasks}/${totalSubtasks} subtasks`}
+              className={cn(
+                "inline-flex items-center gap-0.5 rounded-[4px] px-1 py-0.5 tabular-mono transition-colors hover:bg-[var(--bg-elevated)]",
+                allSubtasksDone ? "text-[var(--status-sage)]" : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+              )}
             >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
+              <CheckSquare className="h-3 w-3" />
+              <span>
+                {completedSubtasks}/{totalSubtasks}
+              </span>
+              <ChevronRight
+                className={cn(
+                  "h-3 w-3 transition-transform duration-150",
+                  subtasksExpanded && "rotate-90"
+                )}
+              />
+            </button>
           )}
         </div>
       </div>
+
+      {/* Expandable Inline Subtasks Drawer on Card (Asana Image 2) */}
+      <AnimatePresence initial={false}>
+        {subtasksExpanded && totalSubtasks > 0 && !isDragOverlay && (
+          <motion.div
+            key="card-subtasks"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <ul className="mt-2.5 space-y-1 border-t border-[var(--border-hairline)] pt-2">
+              {task.subtasks.map((sub) => (
+                <li
+                  key={sub.id}
+                  className="flex items-center gap-2 rounded-[4px] px-1 py-0.5 text-[12px] hover:bg-[var(--bg-elevated)]/70"
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleSubtask?.(task.id, sub.id);
+                    }}
+                    aria-label={sub.completed ? `Mark ${sub.title} incomplete` : `Mark ${sub.title} complete`}
+                    className={cn(
+                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      sub.completed
+                        ? "border-[var(--status-sage)] bg-[var(--status-sage)] text-white"
+                        : "border-[var(--border-strong)] text-transparent hover:border-[var(--status-sage)]"
+                    )}
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[2.5]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenSubtask?.(task.id, sub.id);
+                    }}
+                    className={cn(
+                      "min-w-0 flex-1 truncate text-left",
+                      sub.completed
+                        ? "text-[var(--ink-muted)] line-through"
+                        : "text-[var(--ink-primary)]"
+                    )}
+                  >
+                    {sub.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
